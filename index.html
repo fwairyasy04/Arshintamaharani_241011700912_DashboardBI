@@ -145,6 +145,7 @@ th{color:var(--muted);font-weight:700}tfoot td{font-weight:800;border-bottom:0}
  .card{border-radius:16px;padding:6px}
  .bar{padding:12px}
 }
+.cmp{margin:0 0 18px}.cmp:last-of-type{margin-bottom:6px}.cmph{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
 .sech{margin:18px 8px 2px;font-size:1.05rem}.sech span{color:var(--muted);font-weight:500;font-size:.85rem;margin-left:6px}
 </style>
 </head>
@@ -628,50 +629,40 @@ function trChg(p,s){if(s===0)return"relatif stabil";if(p===null)return"naik (bul
 function trShort(k,T){var y=T[0].k.slice(0,4)!==T[T.length-1].k.slice(0,4);return BLN[+k.slice(5,7)-1]+(y?" '"+k.slice(2,4):"")}
 function trPair(T){
  var n=T.length;if(n<2)return null;
- var cur=T[n-1],prev=T[n-2],a,b,basis,extra="";
+ var cur=T[n-1],prev=T[n-2],a,b,basis,extra="",cl,pl,bn=function(m){return BLN[+m.k.slice(5,7)-1]};
  if(cur.partial){
-  if(cur.last>=10){a=trUpTo(cur,cur.last);b=trUpTo(prev,cur.last);basis=mlabel(cur.k)+" (tgl 1–"+cur.last+") dibanding "+mlabel(prev.k)+" (rentang tanggal yang sama)"}
-  else{if(n<3)return null;extra=" "+mlabel(cur.k)+" belum dipakai karena baru sampai tgl "+cur.last+".";cur=T[n-2];prev=T[n-3];a={i:cur.i,e:cur.e};b={i:prev.i,e:prev.e};basis=mlabel(cur.k)+" dibanding "+mlabel(prev.k)}
- }else{a={i:cur.i,e:cur.e};b={i:prev.i,e:prev.e};basis=mlabel(cur.k)+" dibanding "+mlabel(prev.k)}
- return{a:a,b:b,basis:basis+"."+extra};
+  if(cur.last>=10){a=trUpTo(cur,cur.last);b=trUpTo(prev,cur.last);basis=mlabel(cur.k)+" (tgl 1–"+cur.last+") dibanding "+mlabel(prev.k)+" (rentang tanggal yang sama)";cl=bn(cur)+" (tgl 1–"+cur.last+")";pl=bn(prev)+" (tgl 1–"+cur.last+")"}
+  else{if(n<3)return null;extra=" "+mlabel(cur.k)+" belum dipakai karena baru sampai tgl "+cur.last+".";cur=T[n-2];prev=T[n-3];a={i:cur.i,e:cur.e};b={i:prev.i,e:prev.e};basis=mlabel(cur.k)+" dibanding "+mlabel(prev.k);cl=bn(cur);pl=bn(prev)}
+ }else{a={i:cur.i,e:cur.e};b={i:prev.i,e:prev.e};basis=mlabel(cur.k)+" dibanding "+mlabel(prev.k);cl=bn(cur);pl=bn(prev)}
+ return{a:a,b:b,basis:basis+"."+extra,cl:cl,pl:pl};
 }
-function trLine(T){
- var n=T.length;if(n<2)return'<p class="note">Butuh minimal 2 bulan data.</p>';
- var W=640,H=330,L=74,R=26,Tp=28,B=70,pw=W-L-R,ph=H-Tp-B,mx=1000,part=T[n-1].partial;
- T.forEach(function(m){mx=Math.max(mx,m.i,m.e)});
- var ys=ticks(0,mx*1.18,4),X=function(i){return L+30+(pw-60)*(i/(n-1))},Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph},s="";
+function trMonthBars(T){
+ var n=T.length;if(n<1)return'<p class="note">Belum ada data bulanan.</p>';
+ var W=640,H=340,L=64,R=14,Tp=26,B=92,pw=W-L-R,ph=H-Tp-B,mx=1000,s="",part=false;
+ T.forEach(function(m){mx=Math.max(mx,m.i,m.e);if(m.partial)part=true});
+ var ys=ticks(0,mx*1.15,4),gw=pw/n,bw=Math.min(56,gw*0.32),Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph};
  ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
- [["i","#8c8c8c",2.4],["e",PINK2,3.2]].forEach(function(c){
-  var pts=T.map(function(m,i){return X(i)+","+Y(m[c[0]])}),cut=part?n-1:n;
-  s+='<polyline fill="none" stroke="'+c[1]+'" stroke-width="'+c[2]+'" stroke-linejoin="round" points="'+pts.slice(0,cut).join(" ")+'"/>';
-  if(part)s+='<polyline fill="none" stroke="'+c[1]+'" stroke-width="'+c[2]+'" stroke-dasharray="5 5" points="'+pts.slice(n-2).join(" ")+'"/>';
-  T.forEach(function(m,i){var v=m[c[0]],up=c[0]==="i"?m.i>=m.e:m.e>m.i,hol=part&&i===n-1;
-   s+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="5" '+(hol?'style="fill:var(--surface)" stroke="'+c[1]+'" stroke-width="2.4"':'fill="'+c[1]+'"')+'><title>'+mlabel(m.k)+(m.partial?' (sampai tgl '+m.last+')':'')+' - '+(c[0]==="i"?"Pemasukan":"Pengeluaran")+': '+fmt(v)+'</title></circle>';
-   s+='<text class="lbl" x="'+X(i)+'" y="'+(up?Y(v)-11:Y(v)+20)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
- });
- s+='<text x="'+(L-8)+'" y="'+(H-B+50)+'" text-anchor="end">Selisih</text>';
- T.forEach(function(m,i){var nt=m.i-m.e;
-  s+='<text x="'+X(i)+'" y="'+(H-B+18)+'" text-anchor="middle">'+trShort(m.k,T)+(m.partial?"*":"")+'</text><text class="lbl" x="'+X(i)+'" y="'+(H-B+50)+'" text-anchor="middle" style="fill:'+(nt>=0?"var(--ink)":PINK2)+'">'+(nt>0?"+":"")+kfmt(nt)+'</text>'});
- return sv(W,H,"Pemasukan dan pengeluaran per bulan")+s+'</svg><div class="legend"><span><b class="dot" style="background:#8c8c8c"></b>Pemasukan</span><span><b class="dot" style="background:'+PINK2+'"></b>Pengeluaran</span>'+(part?'<span>* Bulan berjalan (data sampai tgl '+T[n-1].last+'), ditandai garis putus-putus</span>':'')+'</div>';
+ T.forEach(function(m,i){
+  var cx=L+gw*(i+0.5),nt=m.i-m.e,op=m.partial?0.5:1,yy=H-B;
+  [["i",-bw-3,"#8c8c8c","Pemasukan"],["e",3,PINK2,"Pengeluaran"]].forEach(function(c){
+   var v=m[c[0]],x=cx+c[1],y=Y(v);
+   s+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,Y(0)-y)+'" rx="5" style="fill:'+c[2]+'" opacity="'+op+'"><title>'+mlabel(m.k)+' - '+c[3]+': '+fmt(v)+'</title></rect><text class="lbl" x="'+(x+bw/2)+'" y="'+(y-6)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
+  s+='<text x="'+cx+'" y="'+(yy+20)+'" text-anchor="middle" style="font-weight:700;fill:var(--ink)">'+BLN[+m.k.slice(5,7)-1]+'</text>';
+  if(m.partial)s+='<text x="'+cx+'" y="'+(yy+36)+'" text-anchor="middle">tgl 1–'+m.last+'</text>';
+  s+='<text class="lbl" x="'+cx+'" y="'+(yy+(m.partial?58:44))+'" text-anchor="middle" style="fill:'+(nt>=0?'var(--ink)':PINK2)+'">'+(nt>=0?'Sisa ':'Kurang ')+kfmt(Math.abs(nt))+'</text>'});
+ return sv(W,H,"Pemasukan dan pengeluaran tiap bulan")+s+'</svg><div class="legend"><span><b class="dot" style="background:#8c8c8c"></b>Uang masuk</span><span><b class="dot" style="background:'+PINK2+'"></b>Uang keluar</span>'+(part?'<span>Batang pucat = bulan berjalan, belum penuh</span>':'')+'</div><p class="note">Cara baca: kalau batang pink lebih pendek dari batang abu, uangmu bersisa. Angka "Sisa" di bawah bulan = pemasukan dikurangi pengeluaran.</p>';
 }
-function trBars(T){
- var pts=[],i;
- for(i=1;i<T.length;i++){var c=T[i],q=T[i-1],a={i:c.i,e:c.e},b={i:q.i,e:q.e},lb=BLN[+c.k.slice(5,7)-1];
-  if(c.partial){if(c.last<10)continue;a=trUpTo(c,c.last);b=trUpTo(q,c.last);lb+="*"}
-  pts.push({lb:lb,i:trPct(a.i,b.i),e:trPct(a.e,b.e)})}
- if(!pts.length)return'<p class="note">Belum ada pasangan bulan yang bisa dibandingkan.</p>';
- var W=440,H=330,L=54,R=12,Tp=26,B=40,pw=W-L-R,ph=H-Tp-B,vals=[0];
- pts.forEach(function(x){vals.push(x.i||0,x.e||0)});
- var mn=Math.min.apply(null,vals),mxv=Math.max.apply(null,vals),ys=ticks(mn<0?mn*1.3:0,Math.max(mxv*1.3,10),4),gw=pw/pts.length,bw=gw*0.7/2,s="";
- var Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph};
- var lab=function(v){return v===null?"n/a":(v>0?"+":"")+(Math.abs(v)<10?dec1(v):Math.round(v))+"%"};
- ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+Math.round(v)+'%</text>'});
- pts.forEach(function(g,gi){
-  [["i","#8c8c8c","Pemasukan"],["e",PINK2,"Pengeluaran"]].forEach(function(c,si){var v=g[c[0]]||0,x=L+gi*gw+gw*0.15+si*bw,y1=Y(Math.max(v,0)),y2=Y(Math.min(v,0));
-   s+='<rect x="'+x+'" y="'+y1+'" width="'+(bw-4)+'" height="'+Math.max(1,y2-y1)+'" rx="4" style="fill:'+c[1]+'"><title>'+c[2]+': '+lab(g[c[0]])+'</title></rect><text class="lbl" x="'+(x+(bw-4)/2)+'" y="'+(v<0?y2+15:y1-6)+'" text-anchor="middle">'+lab(g[c[0]])+'</text>'});
-  s+='<text x="'+(L+gi*gw+gw/2)+'" y="'+(H-B+18)+'" text-anchor="middle">'+g.lb+'</text>'});
- s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--ink)" stroke-width="1.4"/>';
- return sv(W,H,"Persentase perubahan pemasukan dan pengeluaran dari bulan sebelumnya")+s+'</svg><div class="legend"><span><b class="dot" style="background:#8c8c8c"></b>Pemasukan</span><span><b class="dot" style="background:'+PINK2+'"></b>Pengeluaran</span></div>';
+function trCmp(p){
+ var a=p.a,b=p.b,net0=b.i-b.e,net1=a.i-a.e,mx=Math.max(a.i,b.i,a.e,b.e,Math.abs(net0),Math.abs(net1),1);
+ var row=function(lb,v,col,op){return'<div class="row"><span title="'+esc(lb)+'">'+esc(lb)+'</span><div class="track"><div class="fill" style="width:'+Math.max(2,Math.abs(v)/mx*100)+'%;background:'+col+';opacity:'+op+'"></div></div><span>'+fmt(v)+'</span></div>'};
+ var blk=function(title,vb,va,upGood,col,cb,ca){
+  var d=va-vb,s=trSign(trPct(va,vb),d),good=upGood?s>=0:s<=0,tx=s===0?'Relatif sama':(s>0?'▲ Naik '+fmt(d):'▼ Turun '+fmt(-d));
+  return'<div class="cmp"><div class="cmph"><b>'+title+'</b><span class="tag'+(s!==0&&!good?' w':'')+'">'+tx+'</span></div>'+row(p.pl,vb,cb,0.45)+row(p.cl,va,ca,1)+'</div>'};
+ var d=net1-net0,s=trSign(null,d);
+ return blk("Uang masuk",b.i,a.i,true,"#8c8c8c","#8c8c8c","#8c8c8c")
+  +blk("Uang keluar",b.e,a.e,false,PINK2,PINK2,PINK2)
+  +blk("Sisa uang (masuk − keluar)",net0,net1,true,"var(--ink)",net0>=0?"var(--ink)":PINK2,net1>=0?"var(--ink)":PINK2)
+  +'<p class="note">Batang pucat = bulan lalu pada rentang tanggal yang sama, batang tebal = bulan ini.</p>';
 }
 function trendSection(){
  var T=trMonths(),p=trPair(T);
@@ -698,7 +689,7 @@ function trendSection(){
   +'<div class="kpi '+(a.i-a.e>=0?"pos":"neg")+'"><small>Selisih bersih</small><b>'+fmt(a.i-a.e)+'</b><span class="sub">Sebelumnya '+fmt(b.i-b.e)+'</span></div>'
   +'<div class="kpi '+(ra>100?"neg":"pos")+'"><small>Pengeluaran dari pemasukan</small><b>'+Math.round(ra)+'%</b><span class="sub">Sebelumnya '+Math.round(rb)+'%</span></div></div>';
  var Pn=function(t,bd,c){return'<div class="panel fl '+c+'"><h3>'+t+'</h3>'+bd+'</div>'};
- return head+v+kp+'<div class="dgrid">'+Pn("Pemasukan dan Pengeluaran per Bulan",trLine(T),"c7")+Pn("Perubahan dari Bulan Sebelumnya",trBars(T),"c5")+'</div>';
+ return head+v+kp+'<div class="dgrid">'+Pn("Uang Masuk dan Uang Keluar Tiap Bulan",trMonthBars(T),"c7")+Pn("Bulan Ini vs Bulan Lalu",trCmp(p),"c5")+'</div>';
 }
 /* ===== Rencana anggaran, prediksi MA vs regresi ===== */
 function rngLabel(){var ks=BASE.months;if(!ks.length)return"";var f=function(k){var n=ID_BLN[+k.slice(5,7)-1];return n.charAt(0).toUpperCase()+n.slice(1)};var a=ks[0],b=ks[ks.length-1];return a===b?f(a)+" "+a.slice(0,4):f(a)+(a.slice(0,4)!==b.slice(0,4)?" "+a.slice(0,4):"")+" – "+f(b)+" "+b.slice(0,4)}
