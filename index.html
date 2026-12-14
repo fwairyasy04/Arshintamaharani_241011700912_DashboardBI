@@ -918,8 +918,7 @@ function renderOpt(){
  var kt=cmpBars(A.rows.map(function(r){return[r.nama,r.now,r.nw]}),"Sekarang","Anggaran");
  var Pn=function(t,b,c){return'<div class="panel fl '+(c||"")+'"><h3>'+t+'</h3>'+b+'</div>'};
  $("oout").innerHTML=warn+kp
-  +'<h3 class="sech">Rencana tabungan<span>Anggaran per kategori, batas harian, dan lama target tercapai</span></h3>'
-  +planPanel(P,A)
+  +'<h3 class="sech">Rencana tabungan<span>Batas harian, simulasi, dan lama target tercapai</span></h3>'
   +'<div class="dgrid">'
   +Pn("Simulasi Pangkas Belanja",sim,"c6")+'<div class="panel c6">'+g2+'</div>'
   +'<div class="panel c6">'+g1+'</div>'+Pn("Prediksi Total Saldo",saldoLine([0,1,2,3].map(function(k){return P.S+k*A0}),P.T),"c6")
