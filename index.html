@@ -579,6 +579,17 @@ function renderTrad(){
  var topSeg='<div class="seg topseg" role="group" aria-label="Jumlah peringkat">'+[5,10].map(function(n){return'<button type="button" data-top="'+n+'" aria-pressed="'+(TOPN===n)+'">Top '+n+'</button>'}).join("")+'</div>';
  var topHtml=big.length?topSeg+'<div class="tw"><table class="toptb"><thead><tr><th>#</th><th>Pengeluaran</th><th>Kategori</th><th>Jenis</th><th>Tanggal</th><th>Metode</th><th>Nominal</th></tr></thead><tbody>'+topRows+'</tbody></table></div>':'<p class="note">Belum ada pengeluaran.</p>';
  var tTop=big.length&&tex>0?'Top '+big.length+' menyedot <b>'+fmt(topSum)+'</b> ('+pc(topSum,tex)+' dari seluruh pengeluaran). Terbesar: <b>'+esc(big[0].nama||"-")+'</b> ('+fmt(big[0].nominal)+').':'';
+ var dayPanels="";
+ try{
+  var PL=calcPlan(),mks=TF?Object.keys(TF).filter(function(k){return TF[k]}):[],C3=chart3(PL,mks.length===1?mks[0]:"last");
+  if(C3.v&&C3.vals){
+   var mxv=0,mxi=0;C3.vals.forEach(function(q,i){if(q>mxv){mxv=q;mxi=i}});
+   var lg='<div class="legend"><span><i class="d" style="border-color:var(--ink)"></i>Batas aman</span><span><b class="dot" style="background:#59A14F"></b>Normal</span><span><b class="dot" style="background:'+PINK3+'"></b>Warning ('+C3.w+')</span><span><b class="dot" style="background:'+PINK2+'"></b>Anomali ('+C3.a+')</span></div>',ml3=mlabel(C3.v);
+   var tDay='<b>'+C3.a+'</b> hari anomali dan <b>'+C3.w+'</b> hari warning dari '+C3.n+' hari.'+(mxv>0?' Hari terboros: tgl <b>'+(mxi+1)+'</b> ('+fmt(mxv)+').':'');
+   dayPanels=P("Kalender Pengeluaran Harian ("+ml3+")",calHeat(PL,C3)+lg+(mks.length===1?'':'<p class="note">Pilih satu bulan di filter atas untuk melihat bulan lain.</p>'),"c12",["Kalender berwarna","pengeluaran tiap tanggal; hijau normal, kuning melewati batas aman, merah anomali (lebih dari 2x batas).","melihat hari-hari boros dan polanya dalam sebulan. Batas aman diambil dari rencana tabungan di tab BI Otomatis.",tDay])
+    +P("Grafik Batang Harian ("+ml3+")",C3.svg+lg,"c12",["Batang","pengeluaran per hari dibanding garis batas aman (putus-putus).","melihat naik turunnya belanja harian dan hari yang menembus batas."]);
+  }
+ }catch(e){}
  $("tout").innerHTML='<p class="note" style="margin:0 8px 6px">Angka mengikuti Google Sheets dan filter bulan di atas. Arahkan kursor (di HP: tap) ke grafik untuk melihat detailnya.</p>'+kp
   +'<div class="dgrid">'
   +P("Rincian Sisa Saldo per Metode",'<div class="vc">'+barsN(ml)+'</div>',"c5",["Batang horizontal","sisa saldo (pemasukan dikurangi pengeluaran) di tiap metode bayar dan totalnya.","mengetahui uang tersisa ada di mana.",tSaldo])
@@ -589,7 +600,7 @@ function renderTrad(){
   +P("Pengeluaran per Kategori",kat.length?'<div class="vc">'+bars(kat,"r")+'</div>':'<p class="note">Belum ada pengeluaran.</p>',"c6",["Batang horizontal","total belanja tiap kategori, urut dari terbesar.","menemukan kategori yang paling boros untuk dihemat.",tKat])
   +P("Pendapatan per Bulan",pl.length?'<div class="vc">'+bars(pl)+'</div>':'<p class="note">Belum ada pemasukan.</p>',"c6",["Batang horizontal","total pemasukan tiap bulan.","membandingkan bulan dengan pemasukan terbesar dan terkecil.",tPl])
   +P("Pengeluaran Terbesar (Top "+TOPN+")",topHtml,"c12",["Tabel peringkat","transaksi pengeluaran dengan nominal terbesar, lengkap dengan kategori dan jenisnya (kebutuhan atau keinginan).","menemukan belanja besar yang bisa ditunda atau dikurangi.",tTop])
-  +'</div>';enhance($("tout"));
+  +dayPanels+'</div>';enhance($("tout"));
 }
 
 $("tout").addEventListener("click",function(e){var b=e.target.closest?e.target.closest("[data-top]"):null;if(!b)return;TOPN=+b.getAttribute("data-top");renderTrad()});
@@ -628,8 +639,8 @@ function cmpBars(items,na,nb){
  var mx=Math.max.apply(null,items.map(function(x){return Math.max(Math.abs(x[1]),Math.abs(x[2]))}).concat([1]));
  return'<div class="vc">'+items.map(function(x){return'<div class="cr" data-tip="'+esc(x[0]+"|Sekarang: "+fmt(x[1])+"|Anggaran: "+fmt(x[2]))+'"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="tg"><span style="width:'+Math.max(2,Math.abs(x[1])/mx*100)+'%;background:var(--line);border:1px solid var(--muted)"></span><span style="width:'+Math.max(2,Math.abs(x[2])/mx*100)+'%;background:'+PINK+'"></span></div><em>'+kfmt(x[1])+' → <b>'+kfmt(x[2])+'</b></em></div>'}).join("")+'</div><div class="legend"><span><b class="dot" style="background:var(--line);border:1px solid var(--muted)"></b>'+na+'</span><span><b class="dot" style="background:'+PINK+'"></b>'+nb+'</span></div>';
 }
-function chart3(P){
- var v=$("mon").value;if(v==="avg"||!BASE.daily[v]){var ms=BASE.months.filter(function(k){return Object.keys(BASE.daily[k].e).some(function(d){return BASE.daily[k].e[d]>0})});v=ms.length?ms[ms.length-1]:BASE.months[BASE.months.length-1]}
+function chart3(P,mv){
+ var v=mv||$("mon").value;if(v==="avg"||v==="last"||!BASE.daily[v]){var ms=BASE.months.filter(function(k){return Object.keys(BASE.daily[k].e).some(function(d){return BASE.daily[k].e[d]>0})});v=ms.length?ms[ms.length-1]:BASE.months[BASE.months.length-1]}
  if(!v)return{svg:'<p class="note">Belum ada data harian.</p>',a:0,w:0,v:v};
  var y=+v.slice(0,4),m=+v.slice(5,7),dim=new Date(y,m,0).getDate(),sp={},last=0;
  DATA.forEach(function(r){var d=dateOf(r);if(!d||d.getFullYear()!==y||d.getMonth()+1!==m)return;last=Math.max(last,d.getDate());if(!r.debit)sp[d.getDate()]=(sp[d.getDate()]||0)+r.nominal});
@@ -644,7 +655,7 @@ function chart3(P){
   if(dd===1||dd%5===0||dd===n)s+='<text x="'+(x+gw/2)+'" y="'+(H-B+16)+'" text-anchor="middle">'+dd+'</text>';
   s+='<rect class="hit" x="'+x+'" y="'+T+'" width="'+gw+'" height="'+ph+'" data-tip="'+esc("Tgl "+dd+" "+BLN[m-1]+"|Pengeluaran: "+fmt(q)+"|Batas aman: "+fmt(thr)+"|"+(st==="a"?"Anomali (lebih dari 2x batas)":(st==="w"?"Warning (melewati batas)":(q>0?"Normal":"Tidak ada belanja"))))+'"/>'});
  s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(thr)+'" y2="'+Y(thr)+'" style="stroke:var(--ink)" stroke-width="1.8" stroke-dasharray="7 5"/><text class="lbl" x="'+(W-R)+'" y="'+(Y(thr)-6)+'" text-anchor="end">Batas aman '+kfmt(thr)+'/hari</text>';
- return{svg:sv(W,H,"Pengeluaran harian dibandingkan batas aman")+s+'</svg>',a:a,w:w,v:v,n:n};
+ return{svg:sv(W,H,"Pengeluaran harian dibandingkan batas aman")+s+'</svg>',a:a,w:w,v:v,n:n,vals:vals};
 }
 /* ===== Adaptive: Tren Pemasukan vs Pengeluaran ===== */
 function trMonths(){
@@ -901,9 +912,6 @@ function renderOpt(){
  /* kurva + jalur */
  var g1='<h3>Kurva Batas Anggaran</h3>'+C1.svg+'<div class="legend"><span><i style="border-color:var(--ink)"></i>Belanja kumulatif</span><span><i class="d" style="border-color:#E15759"></i>Batas anggaran</span><span><i class="z"></i>Zona aman</span></div>';
  var g2='<h3>Jalur Saldo Menuju Target</h3>'+chart2(P)+'<div class="legend"><span><i style="border-color:#E15759"></i>Dengan anggaran</span><span><i style="border-color:var(--muted)"></i>Pola sekarang</span><span><i class="d" style="border-color:var(--ink)"></i>Target</span></div>';
- /* anomali */
- var C3=chart3(P);
- var an=C3.svg+'<div class="legend"><span><i class="d" style="border-color:var(--ink)"></i>Batas aman</span><span><b class="dot" style="background:#59A14F"></b>Normal</span><span><b class="dot" style="background:'+PINK3+'"></b>Warning ('+C3.w+')</span><span><b class="dot" style="background:'+PINK2+'"></b>Anomali ('+C3.a+')</span></div>';
  /* metode & kategori */
  var met={};DATA.forEach(function(r){var k=r.metode||"Lainnya";met[k]=(met[k]||0)+(r.debit?r.nominal:-r.nominal)});
  var A0=Object.keys(met).reduce(function(t,k){return t+met[k]},0)/BASE.n;var mi=Object.keys(met).map(function(k){return[k,met[k],met[k]+met[k]/BASE.n]}).sort(function(a,b){return b[2]-a[2]});
@@ -917,9 +925,7 @@ function renderOpt(){
   +'<div class="panel c6">'+g1+'</div>'+Pn("Prediksi Total Saldo",saldoLine([0,1,2,3].map(function(k){return P.S+k*A0}),P.T),"c6")
   +'</div>'
   +forecastSection()
-  +trendSection()
-  +'<h3 class="sech">Pantau pengeluaran harian<span>Hari yang melewati batas aman</span></h3>'
-  +'<div class="dgrid">'+Pn("Kalender Pengeluaran Harian"+(C3.v?" ("+mlabel(C3.v)+")":""),calHeat(P,C3)+an.slice(C3.svg.length),"c12")+Pn("Grafik Batang Harian",an,"c12")+'</div>';enhance($("oout"));
+  +trendSection();enhance($("oout"));
 }
 
 ["tg","mo","dy","pg","inc","bal","stg","mon"].forEach(function(id){["input","change"].forEach(function(ev){$(id).addEventListener(ev,renderOpt)})});
