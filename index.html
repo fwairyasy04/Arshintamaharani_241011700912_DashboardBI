@@ -64,6 +64,8 @@ th{color:var(--ink);font-weight:700;background:var(--head)}tfoot td{font-weight:
 .fill.r{background:var(--pink2)}.fill.a{background:#EDC948}
 .row span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .note{color:var(--muted);font-size:.82rem;margin:8px 0 0}
+.toptb td:nth-child(3),.toptb td:nth-child(4),.toptb td:nth-child(6),.toptb th:nth-child(3),.toptb th:nth-child(4),.toptb th:nth-child(6){text-align:left}.toptb td:first-child,.toptb th:first-child{text-align:center;width:34px}.topseg{width:max-content;margin:0 0 10px}.topseg button{padding:7px 16px}
+.pinfo{margin:-2px 0 10px;font-size:.8rem;line-height:1.55;color:var(--muted)}.pinfo .ty{display:inline-block;background:var(--head);color:var(--ink);border-radius:999px;padding:1px 10px;font-weight:700;font-size:.72rem;margin-right:6px}.pinfo b{color:var(--ink);font-weight:700}.pinfo .tm{margin-top:5px;color:var(--ink)}
 .pan{display:none;align-items:center;gap:10px;padding:6px 8px 10px}
 .pan.show{display:flex}
 .pan button{width:44px;height:44px;border-radius:50%;border:0;background:#3f7f38;color:#fff;font-size:1.6rem;line-height:1;cursor:pointer;flex:none}
@@ -297,7 +299,7 @@ function norm(rows){
  return rows.map(function(o){var r={};Object.keys(o).forEach(function(k){r[String(k).trim().toLowerCase()]=o[k]});
   var j=String(r["jenis transaksi"]||r["jenis"]||"").trim().toLowerCase();
   return{tanggal:r["tanggal"],bulan:r["bulan"],debit:/^(d|debit|masuk|pemasukan|income)/.test(j),ok:j!=="",nominal:num(r["nominal"]),
-   kategori:String(r["kategori"]||"").trim(),metode:String(r["metode"]||"").trim(),grup:String(r["kelompok anggaran"]||r["grup"]||"").trim()}
+   nama:String(r["nama"]||r["keterangan"]||"").trim(),kategori:String(r["kategori"]||"").trim(),metode:String(r["metode"]||"").trim(),grup:String(r["kelompok anggaran"]||r["grup"]||"").trim()}
  }).filter(function(r){return r.ok&&r.nominal>0});
 }
 function sum(a){return a.reduce(function(x,y){return x+y},0)}
@@ -546,6 +548,7 @@ function alokChart(rows){
   s+='<line x1="'+(cx-bw/2-10)+'" x2="'+(cx+bw/2+10)+'" y1="'+Y(a[2])+'" y2="'+Y(a[2])+'" style="stroke:var(--ink)" stroke-width="2.4" stroke-dasharray="5 3"/>'});
  return sv(W,H,"Alokasi anggaran dibandingkan acuan 50/30/20")+s+'</svg><div class="legend"><span><i class="d" style="border-color:var(--ink)"></i>Acuan 50 / 30 / 20</span></div>';
 }
+var TOPN=5;
 function renderTrad(){
  if(!DATA)return;
  var keys={};DATA.forEach(function(r){var k=monthKey(r);if(k!=="Tanpa tanggal")keys[k]=1});
@@ -555,26 +558,41 @@ function renderTrad(){
  var rows=TF?DATA.filter(function(r){return TF[monthKey(r)]}):DATA;
  var inc=rows.filter(function(r){return r.debit}),exp=rows.filter(function(r){return!r.debit});
  var tin=sum(inc.map(function(r){return r.nominal})),tex=sum(exp.map(function(r){return r.nominal})),sal=tin-tex,ras=tin?sal/tin*100:0;
- var kp='<div class="kpis"><div class="kpi pos"><small>Pemasukan (Debit)</small><b>'+fmt(tin)+'</b></div><div class="kpi neg"><small>Pengeluaran (Kredit)</small><b>'+fmt(tex)+'</b></div><div class="kpi '+(sal>=0?"pos":"neg")+'"><small>Saldo Akhir</small><b>'+fmt(sal)+'</b></div><div class="kpi"><small>Rasio Tabungan</small><b>'+ras.toFixed(1)+'%</b></div></div>';
+ var kp='<div class="kpis"><div class="kpi pos"><small>Pemasukan (Debit)</small><b>'+fmt(tin)+'</b><span class="sub">Total uang masuk</span></div><div class="kpi neg"><small>Pengeluaran (Kredit)</small><b>'+fmt(tex)+'</b><span class="sub">Total uang keluar</span></div><div class="kpi '+(sal>=0?"pos":"neg")+'"><small>Saldo Akhir</small><b>'+fmt(sal)+'</b><span class="sub">Pemasukan dikurangi pengeluaran</span></div><div class="kpi"><small>Rasio Tabungan</small><b>'+ras.toFixed(1)+'%</b><span class="sub">Saldo dibagi pemasukan'+(tin?(ras>=20?' • sehat (acuan 20%)':' • di bawah acuan 20%'):'')+'</span></div></div>';
  var met={};rows.forEach(function(r){var k=r.metode||"Lainnya";met[k]=(met[k]||0)+(r.debit?r.nominal:-r.nominal)});
  var ml=Object.keys(met).map(function(k){return[k,met[k]]}).sort(function(a,b){return b[1]-a[1]});
  ml.push(["Total",sal]);
  var kat=groupSum(exp,"kategori"),pay=groupSum(exp,"metode");
  var pm={};inc.forEach(function(r){var k=monthKey(r);if(k!=="Tanpa tanggal")pm[k]=(pm[k]||0)+r.nominal});
  var pl=Object.keys(pm).sort().map(function(k){return[mlabel(k),pm[k]]}).sort(function(a,b){return b[1]-a[1]});
- var P=function(t,b,c){return'<div class="panel fl '+c+'"><h3>'+t+'</h3>'+b+'</div>'};
- $("tout").innerHTML=kp
+ var P=function(t,b,c,f){var h=f?'<div class="pinfo"><span class="ty">'+f[0]+'</span><span><b>Informasi:</b> '+f[1]+' <b>Fungsi:</b> '+f[2]+'</span>'+(f[3]?'<div class="tm"><b>Temuan:</b> '+f[3]+'</div>':'')+'</div>':'';return'<div class="panel fl '+c+'"><h3>'+t+'</h3>'+h+b+'</div>'};
+ var tg=pf("tg"),nd=0,wn=0;exp.forEach(function(r){if(/want|keinginan/i.test(r.grup))wn+=r.nominal;else nd+=r.nominal});
+ var pc=function(v,t){return t>0?Math.round(v/t*100)+"%":"0%"};
+ var tSaldo=ml.length>1?'Saldo terbesar ada di <b>'+esc(ml[0][0])+'</b> ('+fmt(ml[0][1])+').':'';
+ var tTarget=tg>0?(sal>=tg?'Target <b>'+fmt(tg)+'</b> sudah tercapai, lebih '+fmt(sal-tg)+'.':'Tabungan baru <b>'+fmt(sal)+'</b>, kurang <b>'+fmt(tg-sal)+'</b> dari target '+fmt(tg)+'.'):'';
+ var tAlok=tin>0?'Kebutuhan <b>'+pc(nd,tin)+'</b> (acuan 50%), Keinginan <b>'+pc(wn,tin)+'</b> (acuan 30%), Tabungan <b>'+pc(Math.max(sal,0),tin)+'</b> (acuan 20%).':'';
+ var tPay=pay.length&&tex>0?'<b>'+esc(pay[0][0])+'</b> paling sering dipakai ('+pc(pay[0][1],tex)+' dari pengeluaran).':'';
+ var tKat=kat.length&&tex>0?'<b>'+esc(kat[0][0])+'</b> paling besar ('+pc(kat[0][1],tex)+' dari pengeluaran, '+fmt(kat[0][1])+').':'';
+ var tPl=pl.length?'Pemasukan tertinggi pada <b>'+esc(pl[0][0])+'</b> ('+fmt(pl[0][1])+').':'';
+ var big=exp.slice().sort(function(a,b){return b.nominal-a.nominal}).slice(0,TOPN),topSum=sum(big.map(function(r){return r.nominal})),mxn=big.length?big[0].nominal:1;
+ var topRows=big.map(function(r,i){var d=dateOf(r),w=/want|keinginan/i.test(r.grup);return'<tr data-tip="'+esc((r.nama||"-")+"|Kategori: "+(r.kategori||"-")+"|Jenis: "+(w?"Keinginan":"Kebutuhan")+"|Metode: "+(r.metode||"-")+"|Nominal: "+fmt(r.nominal))+'"><td>'+(i+1)+'</td><td>'+esc(r.nama||"-")+'</td><td>'+esc(r.kategori||"-")+'</td><td><span class="tag'+(w?' w':'')+'">'+(w?'Keinginan':'Kebutuhan')+'</span></td><td>'+(d?dmon(d):"-")+'</td><td>'+esc(r.metode||"-")+'</td><td><b>'+fmt(r.nominal)+'</b><div class="tg"><span style="width:'+Math.max(3,r.nominal/mxn*100)+'%;background:'+PINK2+'"></span></div></td></tr>'}).join("");
+ var topSeg='<div class="seg topseg" role="group" aria-label="Jumlah peringkat">'+[5,10].map(function(n){return'<button type="button" data-top="'+n+'" aria-pressed="'+(TOPN===n)+'">Top '+n+'</button>'}).join("")+'</div>';
+ var topHtml=big.length?topSeg+'<div class="tw"><table class="toptb"><thead><tr><th>#</th><th>Pengeluaran</th><th>Kategori</th><th>Jenis</th><th>Tanggal</th><th>Metode</th><th>Nominal</th></tr></thead><tbody>'+topRows+'</tbody></table></div>':'<p class="note">Belum ada pengeluaran.</p>';
+ var tTop=big.length&&tex>0?'Top '+big.length+' menyedot <b>'+fmt(topSum)+'</b> ('+pc(topSum,tex)+' dari seluruh pengeluaran). Terbesar: <b>'+esc(big[0].nama||"-")+'</b> ('+fmt(big[0].nominal)+').':'';
+ $("tout").innerHTML='<p class="note" style="margin:0 8px 6px">Angka mengikuti Google Sheets dan filter bulan di atas. Arahkan kursor (di HP: tap) ke grafik untuk melihat detailnya.</p>'+kp
   +'<div class="dgrid">'
-  +P("Rincian Sisa Saldo per Metode",'<div class="vc">'+barsN(ml)+'</div>',"c5")
-  +P("Tren Transaksi per Minggu",trendChart(rows),"c7")
-  +P("Target Tabungan",targetChart(rows),"c4")
-  +P("Alokasi Anggaran",alokChart(rows),"c4")
-  +P("Pembayaran",donut(pay),"c4")
-  +P("Pengeluaran per Kategori",kat.length?'<div class="vc">'+bars(kat,"r")+'</div>':'<p class="note">Belum ada pengeluaran.</p>',"c6")
-  +P("Pendapatan per Bulan",pl.length?'<div class="vc">'+bars(pl)+'</div>':'<p class="note">Belum ada pemasukan.</p>',"c6")
+  +P("Rincian Sisa Saldo per Metode",'<div class="vc">'+barsN(ml)+'</div>',"c5",["Batang horizontal","sisa saldo (pemasukan dikurangi pengeluaran) di tiap metode bayar dan totalnya.","mengetahui uang tersisa ada di mana.",tSaldo])
+  +P("Tren Transaksi per Minggu",trendChart(rows),"c7",["Garis","total pemasukan (hijau) dan pengeluaran (merah) tiap minggu.","melihat minggu saat belanja melonjak atau pemasukan masuk."])
+  +P("Target Tabungan",targetChart(rows),"c4",["Batang + garis target","tabungan tiap bulan dan totalnya, dibanding garis target.","mengecek apakah target tabungan sudah tercapai.",tTarget])
+  +P("Alokasi Anggaran",alokChart(rows),"c4",["Batang persen","porsi pemasukan untuk Kebutuhan, Keinginan, dan sisa Tabungan.","menilai keseimbangan anggaran dengan acuan 50/30/20.",tAlok])
+  +P("Pembayaran",donut(pay),"c4",["Donat","porsi pengeluaran menurut metode bayar.","mengetahui metode bayar yang paling sering dipakai.",tPay])
+  +P("Pengeluaran per Kategori",kat.length?'<div class="vc">'+bars(kat,"r")+'</div>':'<p class="note">Belum ada pengeluaran.</p>',"c6",["Batang horizontal","total belanja tiap kategori, urut dari terbesar.","menemukan kategori yang paling boros untuk dihemat.",tKat])
+  +P("Pendapatan per Bulan",pl.length?'<div class="vc">'+bars(pl)+'</div>':'<p class="note">Belum ada pemasukan.</p>',"c6",["Batang horizontal","total pemasukan tiap bulan.","membandingkan bulan dengan pemasukan terbesar dan terkecil.",tPl])
+  +P("Pengeluaran Terbesar (Top "+TOPN+")",topHtml,"c12",["Tabel peringkat","transaksi pengeluaran dengan nominal terbesar, lengkap dengan kategori dan jenisnya (kebutuhan atau keinginan).","menemukan belanja besar yang bisa ditunda atau dikurangi.",tTop])
   +'</div>';enhance($("tout"));
 }
 
+$("tout").addEventListener("click",function(e){var b=e.target.closest?e.target.closest("[data-top]"):null;if(!b)return;TOPN=+b.getAttribute("data-top");renderTrad()});
 /* ===== BI Otomatis ===== */
 function monthEq(){
  var o={};
