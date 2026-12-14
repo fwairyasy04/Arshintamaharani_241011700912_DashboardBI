@@ -146,7 +146,20 @@ th{color:var(--ink);font-weight:700;background:var(--head)}tfoot td{font-weight:
  .bar{padding:12px}
 }
 .cmp{margin:0 0 18px}.cmp:last-of-type{margin-bottom:6px}.cmph{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:2px}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}.cal .h{font-size:.75rem;color:var(--muted);text-align:center;font-weight:700}
+.cal .d{border-radius:10px;padding:6px 7px 5px;min-height:56px;display:flex;flex-direction:column;justify-content:space-between;font-size:.8rem;line-height:1.1;color:var(--ink)}
+.cal .d b{font-size:.72rem;opacity:.7;font-weight:600}.cal .d span{font-weight:700}
+.cal .d.n{background:rgba(89,161,79,.30)}.cal .d.w{background:rgba(237,201,72,.60)}.cal .d.a{background:#E15759;color:#fff}.cal .d.z{background:var(--head);opacity:.7}.cal .d.f{border:1px dashed var(--line)}
+.cal .d.hv{outline:2px solid var(--ink)}
+.row[data-tip].hv,.cr[data-tip].hv{background:rgba(120,130,120,.12);border-radius:8px}
+@media(max-width:600px){.cal{gap:4px}.cal .d{min-height:46px;padding:4px;font-size:.68rem}}
 .sech{margin:18px 8px 2px;font-size:1.05rem}.sech span{color:var(--muted);font-weight:500;font-size:.85rem;margin-left:6px}
+#tip{position:fixed;display:none;z-index:200;pointer-events:none;max-width:270px;background:var(--surface);color:var(--ink);border:1px solid var(--line);border-left:4px solid var(--brand);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:8px 12px;font-size:.82rem;line-height:1.5}
+#tip b{display:block;margin-bottom:3px;font-size:.9rem}
+#tip .tr{display:flex;justify-content:space-between;gap:18px}#tip .tr span{color:var(--muted)}
+.chart [data-tip]{cursor:pointer}.row[data-tip]{cursor:pointer}
+.chart [data-tip].hv:not(.hit){stroke:var(--ink);stroke-width:2}
+.chart .hit{fill:transparent}.chart .hit.hv{fill:rgba(120,130,120,.14)}
 </style>
 </head>
 <body>
@@ -289,7 +302,7 @@ function norm(rows){
 }
 function sum(a){return a.reduce(function(x,y){return x+y},0)}
 function groupSum(rows,key){var m={};rows.forEach(function(r){var k=r[key]||"Lainnya";m[k]=(m[k]||0)+r.nominal});return Object.keys(m).map(function(k){return[k,m[k]]}).sort(function(a,b){return b[1]-a[1]})}
-function bars(list,cls){var mx=list.length?list[0][1]:1;return list.map(function(x){return'<div class="row"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="track"><div class="fill '+(cls||"")+'" style="width:'+Math.max(2,x[1]/mx*100)+'%"></div></div><span>'+fmt(x[1])+'</span></div>'}).join("")}
+function bars(list,cls){var mx=list.length?list[0][1]:1;return list.map(function(x){return'<div class="row" data-tip="'+esc(x[0]+"|Nilai: "+fmt(x[1]))+'"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="track"><div class="fill '+(cls||"")+'" style="width:'+Math.max(2,x[1]/mx*100)+'%"></div></div><span>'+fmt(x[1])+'</span></div>'}).join("")}
 function esc(s){return String(s).replace(/[&<>"]/g,function(c){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]})}
 function mlabel(k){var m=k.match(/^(\d{4})-(\d{2})$/);return m?BLN[+m[2]-1]+" "+m[1]:k}
 function analyze(rows){
@@ -433,7 +446,7 @@ function chart1(P){
  s+='<line x1="'+X(0)+'" y1="'+Y(0)+'" x2="'+X(DIM)+'" y2="'+Y(bud)+'" stroke="#E15759" stroke-width="2.2" stroke-dasharray="7 5"/>';
  if(ser.length>1){
   s+='<polyline fill="none" style="stroke:var(--ink)" stroke-width="2.6" stroke-linejoin="round" points="'+ser.map(function(v,d){return X(d)+','+Y(v)}).join(" ")+'"/>';
-  var last=ser.length-1;s+='<circle cx="'+X(last)+'" cy="'+Y(ser[last])+'" r="4" style="fill:var(--ink)"/>';
+  ser.forEach(function(v,d){if(d>0)s+='<circle cx="'+X(d)+'" cy="'+Y(v)+'" r="8" fill="transparent" data-tip="'+esc("Hari ke-"+d+"|Belanja kumulatif: "+fmt(v)+"|Batas sampai hari ini: "+fmt(bud*d/DIM))+'"/>'});var last=ser.length-1;s+='<circle cx="'+X(last)+'" cy="'+Y(ser[last])+'" r="4" style="fill:var(--ink)"/>';
   var ox=-1,q=ser.length-1;while(q>=1&&ser[q]>bud*q/DIM+0.5)q--;if(q<ser.length-1)ox=q+1;
   if(ox>0){var anc=ox>DIM*0.6?"end":"start",tx=anc==="end"?X(ox)-9:X(ox)+9;
    s+='<circle cx="'+X(ox)+'" cy="'+Y(ser[ox])+'" r="6" fill="#E15759" stroke="#fff" stroke-width="2"/>'}
@@ -450,7 +463,7 @@ function chart2(P){
  s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(P.T)+'" y2="'+Y(P.T)+'" style="stroke:var(--ink)" stroke-width="1.4" stroke-dasharray="6 4"/><text class="lbl" x="'+(L+6)+'" y="'+(Y(P.T)-6)+'" text-anchor="start">Target '+fmt(P.T)+'</text>';
  s+='<polyline fill="none" style="stroke:var(--muted)" stroke-width="2.2" points="'+bl.map(function(v,i){return X(i)+','+Y(v)}).join(" ")+'"/>';
  s+='<polyline fill="none" stroke="#E15759" stroke-width="3" stroke-linejoin="round" points="'+pl.map(function(v,i){return X(i)+','+Y(v)}).join(" ")+'"/>';
- pl.forEach(function(v,i){s+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3.4" fill="#E15759"/>'});
+ pl.forEach(function(v,i){s+='<circle cx="'+X(i)+'" cy="'+Y(v)+'" r="3.4" fill="#E15759"><title>Bulan ke-'+i+'|Saldo dengan anggaran: '+fmt(v)+'|Pola sekarang: '+fmt(bl[i])+'|Target: '+fmt(P.T)+'</title></circle>'});
  if(isFinite(P.N)&&P.N>0&&P.N<=M){var anc=P.N>M*0.6?"end":"start";s+='<circle cx="'+X(P.N)+'" cy="'+Y(P.T)+'" r="6.5" style="fill:var(--ink)" stroke="#FF9DA7" stroke-width="3"/><text class="lbl" x="'+(anc==="end"?X(P.N)-10:X(P.N)+10)+'" y="'+(Y(P.T)+20)+'" text-anchor="'+anc+'">Bulan '+dec1(P.N)+'</text>'}
  return'<svg class="chart lg" viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Jalur saldo tabungan menuju target">'+s+'</svg>';
 }
@@ -460,7 +473,7 @@ var TF=null,PINK="#FF9DA7",PINK2="#E15759",PINK3="#EDC948",PAL=[PINK,"#59A14F",P
 function sv(w,h,t){return'<svg class="chart'+(w>=800?" xl":(w>=600?" lg":""))+'" viewBox="0 0 '+w+' '+h+'" role="img" aria-label="'+esc(t)+'">'}
 function barsN(list,cls){
  var mx=Math.max.apply(null,list.map(function(x){return Math.abs(x[1])}).concat([1]));
- return list.map(function(x){return'<div class="row"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="track"><div class="fill '+(x[1]<0?"r":(cls||""))+'" style="width:'+Math.max(2,Math.abs(x[1])/mx*100)+'%"></div></div><span>'+fmt(x[1])+'</span></div>'}).join("");
+ return list.map(function(x){return'<div class="row" data-tip="'+esc(x[0]+"|Nilai: "+fmt(x[1]))+'"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="track"><div class="fill '+(x[1]<0?"r":(cls||""))+'" style="width:'+Math.max(2,Math.abs(x[1])/mx*100)+'%"></div></div><span>'+fmt(x[1])+'</span></div>'}).join("");
 }
 function cmpRows(items){
  var mx=Math.max.apply(null,items.map(function(x){return Math.max(Math.abs(x[1]),Math.abs(x[2]))}).concat([1]));
@@ -500,7 +513,7 @@ function targetChart(rows){
  var Y=function(v){return T+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph},s="";
  ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
  items.forEach(function(it,i){var cx=L+pw/n*(i+0.5),y0=Y(0),y1=Y(Math.max(it[1],0));
-  s+='<rect x="'+(cx-bw/2)+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(1,y0-y1)+'" rx="5" style="fill:'+it[2]+'"/><text class="lbl" x="'+cx+'" y="'+(y1-6)+'" text-anchor="middle">'+kfmt(it[1])+'</text><text x="'+cx+'" y="'+(H-B+16)+'" text-anchor="middle">'+esc(it[0])+'</text>'});
+  s+='<rect x="'+(cx-bw/2)+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(1,y0-y1)+'" rx="5" style="fill:'+it[2]+'"><title>'+esc(it[0])+'|Tabungan: '+fmt(it[1])+'</title></rect><text class="lbl" x="'+cx+'" y="'+(y1-6)+'" text-anchor="middle">'+kfmt(it[1])+'</text><text x="'+cx+'" y="'+(H-B+16)+'" text-anchor="middle">'+esc(it[0])+'</text>'});
  s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(tg)+'" y2="'+Y(tg)+'" stroke="'+PINK2+'" stroke-width="2" stroke-dasharray="6 4"/><text class="lbl" x="'+(W-R)+'" y="'+(Y(tg)-6)+'" text-anchor="end">Target '+kfmt(tg)+'</text>';
  return sv(W,H,"Tabungan per bulan dibandingkan target")+s+'</svg>';
 }
@@ -559,7 +572,7 @@ function renderTrad(){
   +P("Pembayaran",donut(pay),"c4")
   +P("Pengeluaran per Kategori",kat.length?'<div class="vc">'+bars(kat,"r")+'</div>':'<p class="note">Belum ada pengeluaran.</p>',"c6")
   +P("Pendapatan per Bulan",pl.length?'<div class="vc">'+bars(pl)+'</div>':'<p class="note">Belum ada pemasukan.</p>',"c6")
-  +'</div>';
+  +'</div>';enhance($("tout"));
 }
 
 /* ===== BI Otomatis ===== */
@@ -588,14 +601,14 @@ function groupBars(groups,series){
  ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
  groups.forEach(function(g,gi){
   series.forEach(function(se,si){var x=L+gi*gw+gw*0.13+si*bw,v=se.vals[gi],y1=Y(Math.max(v,0)),y2=Y(Math.min(v,0));
-   s+='<rect x="'+x+'" y="'+y1+'" width="'+(bw-4)+'" height="'+Math.max(1,y2-y1)+'" rx="4" style="fill:'+se.c+'"><title>'+se.n+': '+fmt(v)+'</title></rect><text class="lbl" x="'+(x+(bw-4)/2)+'" y="'+(v<0?y2+15:y1-6)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
+   s+='<rect x="'+x+'" y="'+y1+'" width="'+(bw-4)+'" height="'+Math.max(1,y2-y1)+'" rx="4" style="fill:'+se.c+'"><title>'+g+'|'+se.n+': '+fmt(v)+'</title></rect><text class="lbl" x="'+(x+(bw-4)/2)+'" y="'+(v<0?y2+15:y1-6)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
   s+='<text x="'+(L+gi*gw+gw/2)+'" y="'+(H-B+18)+'" text-anchor="middle">'+g+'</text>'});
  if(mn<0)s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--ink)" stroke-width="1.4"/>';
  return sv(W,H,"Perbandingan antar kelompok")+s+'</svg><div class="legend">'+series.map(function(se){return'<span><b class="dot" style="background:'+se.c+'"></b>'+se.n+'</span>'}).join("")+'</div>';
 }
 function cmpBars(items,na,nb){
  var mx=Math.max.apply(null,items.map(function(x){return Math.max(Math.abs(x[1]),Math.abs(x[2]))}).concat([1]));
- return'<div class="vc">'+items.map(function(x){return'<div class="cr"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="tg"><span style="width:'+Math.max(2,Math.abs(x[1])/mx*100)+'%;background:var(--line);border:1px solid var(--muted)"></span><span style="width:'+Math.max(2,Math.abs(x[2])/mx*100)+'%;background:'+PINK+'"></span></div><em>'+kfmt(x[1])+' → <b>'+kfmt(x[2])+'</b></em></div>'}).join("")+'</div><div class="legend"><span><b class="dot" style="background:var(--line);border:1px solid var(--muted)"></b>'+na+'</span><span><b class="dot" style="background:'+PINK+'"></b>'+nb+'</span></div>';
+ return'<div class="vc">'+items.map(function(x){return'<div class="cr" data-tip="'+esc(x[0]+"|Sekarang: "+fmt(x[1])+"|Anggaran: "+fmt(x[2]))+'"><span title="'+esc(x[0])+'">'+esc(x[0])+'</span><div class="tg"><span style="width:'+Math.max(2,Math.abs(x[1])/mx*100)+'%;background:var(--line);border:1px solid var(--muted)"></span><span style="width:'+Math.max(2,Math.abs(x[2])/mx*100)+'%;background:'+PINK+'"></span></div><em>'+kfmt(x[1])+' → <b>'+kfmt(x[2])+'</b></em></div>'}).join("")+'</div><div class="legend"><span><b class="dot" style="background:var(--line);border:1px solid var(--muted)"></b>'+na+'</span><span><b class="dot" style="background:'+PINK+'"></b>'+nb+'</span></div>';
 }
 function chart3(P){
  var v=$("mon").value;if(v==="avg"||!BASE.daily[v]){var ms=BASE.months.filter(function(k){return Object.keys(BASE.daily[k].e).some(function(d){return BASE.daily[k].e[d]>0})});v=ms.length?ms[ms.length-1]:BASE.months[BASE.months.length-1]}
@@ -604,15 +617,15 @@ function chart3(P){
  DATA.forEach(function(r){var d=dateOf(r);if(!d||d.getFullYear()!==y||d.getMonth()+1!==m)return;last=Math.max(last,d.getDate());if(!r.debit)sp[d.getDate()]=(sp[d.getDate()]||0)+r.nominal});
  var n=(last>0&&last<dim&&v===BASE.months[BASE.months.length-1])?last:dim,thr=P.budget/DIM,vals=[],mx=0,a=0,w=0,d;
  for(d=1;d<=n;d++){var x=sp[d]||0;vals.push(x);mx=Math.max(mx,x);if(x>2*thr&&x>0)a++;else if(x>thr&&x>0)w++}
- var W=900,H=300,L=74,R=16,T=20,B=40,pw=W-L-R,ph=H-T-B,ys=ticks(0,Math.max(mx,thr*1.6,1000)*1.12,4);
- var X=function(d){return L+(d-1)/Math.max(n-1,1)*pw},Y=function(q){return T+ph-(q-ys.lo)/(ys.hi-ys.lo)*ph},s="";
+ var W=900,H=300,L=74,R=16,T=20,B=40,pw=W-L-R,ph=H-T-B,ys=ticks(0,Math.max(mx,thr*1.6,1000)*1.12,4),gw=pw/Math.max(n,1),bw=Math.max(4,gw*0.66);
+ var Y=function(q){return T+ph-(q-ys.lo)/(ys.hi-ys.lo)*ph},s="";
  ys.a.forEach(function(q){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(q)+'" y2="'+Y(q)+'"/><text x="'+(L-8)+'" y="'+(Y(q)+4)+'" text-anchor="end">'+kfmt(q)+'</text>'});
- for(d=1;d<=n;d++)s+='<text x="'+X(d)+'" y="'+(H-B+16)+'" text-anchor="middle">'+d+'</text>';
- s+='<polyline fill="none" stroke="#59A14F" stroke-width="1.6" stroke-linejoin="round" points="'+vals.map(function(q,i){return X(i+1)+','+Y(q)}).join(" ")+'"/>';
- s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(thr)+'" y2="'+Y(thr)+'" style="stroke:var(--ink)" stroke-width="1.8" stroke-dasharray="7 5"/><text class="lbl" x="'+(W-R)+'" y="'+(Y(thr)-6)+'" text-anchor="end">Batas aman '+fmt(thr)+'/hari</text>';
- vals.forEach(function(q,i){var dd=i+1,st=q>2*thr&&q>0?"a":(q>thr&&q>0?"w":"n"),col=st==="a"?PINK2:(st==="w"?PINK3:"#59A14F");
-  s+='<circle cx="'+X(dd)+'" cy="'+Y(q)+'" r="'+(st==="a"?6.5:(st==="w"?5:3.4))+'" fill="'+col+'"'+(st==="a"?' stroke="#fff" stroke-width="2"':'')+'><title>Tgl '+dd+': '+fmt(q)+'</title></circle>';
-  if(st==="a")s+='<text class="lbl" x="'+X(dd)+'" y="'+(Y(q)-11)+'" text-anchor="middle">'+kfmt(q)+'</text>'});
+ vals.forEach(function(q,i){
+  var dd=i+1,st=q>2*thr&&q>0?"a":(q>thr&&q>0?"w":"n"),col=st==="a"?PINK2:(st==="w"?PINK3:"#59A14F"),x=L+gw*i,yy=Y(q);
+  if(q>0)s+='<rect x="'+(x+(gw-bw)/2)+'" y="'+yy+'" width="'+bw+'" height="'+Math.max(1,Y(0)-yy)+'" rx="3" style="fill:'+col+'"/>';
+  if(dd===1||dd%5===0||dd===n)s+='<text x="'+(x+gw/2)+'" y="'+(H-B+16)+'" text-anchor="middle">'+dd+'</text>';
+  s+='<rect class="hit" x="'+x+'" y="'+T+'" width="'+gw+'" height="'+ph+'" data-tip="'+esc("Tgl "+dd+" "+BLN[m-1]+"|Pengeluaran: "+fmt(q)+"|Batas aman: "+fmt(thr)+"|"+(st==="a"?"Anomali (lebih dari 2x batas)":(st==="w"?"Warning (melewati batas)":(q>0?"Normal":"Tidak ada belanja"))))+'"/>'});
+ s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(thr)+'" y2="'+Y(thr)+'" style="stroke:var(--ink)" stroke-width="1.8" stroke-dasharray="7 5"/><text class="lbl" x="'+(W-R)+'" y="'+(Y(thr)-6)+'" text-anchor="end">Batas aman '+kfmt(thr)+'/hari</text>';
  return{svg:sv(W,H,"Pengeluaran harian dibandingkan batas aman")+s+'</svg>',a:a,w:w,v:v,n:n};
 }
 /* ===== Adaptive: Tren Pemasukan vs Pengeluaran ===== */
@@ -644,25 +657,63 @@ function trMonthBars(T){
  ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
  T.forEach(function(m,i){
   var cx=L+gw*(i+0.5),nt=m.i-m.e,op=m.partial?0.5:1,yy=H-B;
-  [["i",-bw-3,"#59A14F","Pemasukan"],["e",3,PINK2,"Pengeluaran"]].forEach(function(c){
+  [["i",-bw-3,"#59A14F"],["e",3,PINK2]].forEach(function(c){
    var v=m[c[0]],x=cx+c[1],y=Y(v);
-   s+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,Y(0)-y)+'" rx="5" style="fill:'+c[2]+'" opacity="'+op+'"><title>'+mlabel(m.k)+' - '+c[3]+': '+fmt(v)+'</title></rect><text class="lbl" x="'+(x+bw/2)+'" y="'+(y-6)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
+   s+='<rect x="'+x+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,Y(0)-y)+'" rx="5" style="fill:'+c[2]+'" opacity="'+op+'"/><text class="lbl" x="'+(x+bw/2)+'" y="'+(y-6)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
   s+='<text x="'+cx+'" y="'+(yy+20)+'" text-anchor="middle" style="font-weight:700;fill:var(--ink)">'+BLN[+m.k.slice(5,7)-1]+'</text>';
   if(m.partial)s+='<text x="'+cx+'" y="'+(yy+36)+'" text-anchor="middle">tgl 1–'+m.last+'</text>';
-  s+='<text class="lbl" x="'+cx+'" y="'+(yy+(m.partial?58:44))+'" text-anchor="middle" style="fill:'+(nt>=0?'var(--ink)':PINK2)+'">'+(nt>=0?'Sisa ':'Kurang ')+kfmt(Math.abs(nt))+'</text>'});
- return sv(W,H,"Pemasukan dan pengeluaran tiap bulan")+s+'</svg><div class="legend"><span><b class="dot" style="background:#59A14F"></b>Uang masuk</span><span><b class="dot" style="background:'+PINK2+'"></b>Uang keluar</span>'+(part?'<span>Batang pucat = bulan berjalan, belum penuh</span>':'')+'</div><p class="note">Cara baca: kalau batang pink lebih pendek dari batang abu, uangmu bersisa. Angka "Sisa" di bawah bulan = pemasukan dikurangi pengeluaran.</p>';
+  s+='<text class="lbl" x="'+cx+'" y="'+(yy+(m.partial?58:44))+'" text-anchor="middle" style="fill:'+(nt>=0?'var(--ink)':PINK2)+'">'+(nt>=0?'Sisa ':'Kurang ')+kfmt(Math.abs(nt))+'</text>';
+  s+='<rect class="hit" x="'+(L+gw*i)+'" y="'+Tp+'" width="'+gw+'" height="'+ph+'" data-tip="'+esc(mlabel(m.k)+"|Uang masuk: "+fmt(m.i)+"|Uang keluar: "+fmt(m.e)+"|"+(nt>=0?"Sisa: ":"Kurang: ")+fmt(Math.abs(nt))+(m.partial?"|Data baru sampai tgl "+m.last:""))+'"/>'});
+ return sv(W,H,"Pemasukan dan pengeluaran tiap bulan")+s+'</svg><div class="legend"><span><b class="dot" style="background:#59A14F"></b>Uang masuk</span><span><b class="dot" style="background:'+PINK2+'"></b>Uang keluar</span>'+(part?'<span>Pucat = bulan berjalan</span>':'')+'</div>';
 }
 function trCmp(p){
- var a=p.a,b=p.b,net0=b.i-b.e,net1=a.i-a.e,mx=Math.max(a.i,b.i,a.e,b.e,Math.abs(net0),Math.abs(net1),1);
- var row=function(lb,v,col,op){return'<div class="row"><span title="'+esc(lb)+'">'+esc(lb)+'</span><div class="track"><div class="fill" style="width:'+Math.max(2,Math.abs(v)/mx*100)+'%;background:'+col+';opacity:'+op+'"></div></div><span>'+fmt(v)+'</span></div>'};
- var blk=function(title,vb,va,upGood,col,cb,ca){
-  var d=va-vb,s=trSign(trPct(va,vb),d),good=upGood?s>=0:s<=0,tx=s===0?'Relatif sama':(s>0?'▲ Naik '+fmt(d):'▼ Turun '+fmt(-d));
-  return'<div class="cmp"><div class="cmph"><b>'+title+'</b><span class="tag'+(s!==0&&!good?' w':'')+'">'+tx+'</span></div>'+row(p.pl,vb,cb,0.45)+row(p.cl,va,ca,1)+'</div>'};
- var d=net1-net0,s=trSign(null,d);
- return blk("Uang masuk",b.i,a.i,true,"#59A14F","#59A14F","#59A14F")
-  +blk("Uang keluar",b.e,a.e,false,PINK2,PINK2,PINK2)
-  +blk("Sisa uang (masuk − keluar)",net0,net1,true,"var(--ink)",net0>=0?"var(--ink)":PINK2,net1>=0?"var(--ink)":PINK2)
-  +'<p class="note">Batang pucat = bulan lalu pada rentang tanggal yang sama, batang tebal = bulan ini.</p>';
+ var a=p.a,b=p.b,G=[["Uang masuk",b.i,a.i,"#59A14F"],["Uang keluar",b.e,a.e,PINK2],["Sisa",b.i-b.e,a.i-a.e,"#3f7f38"]],vals=[0],s="";
+ G.forEach(function(g){vals.push(g[1],g[2])});
+ var W=440,H=320,L=56,R=12,Tp=26,B=40,pw=W-L-R,ph=H-Tp-B,mn=Math.min.apply(null,vals),mxv=Math.max.apply(null,vals);
+ var ys=ticks(mn<0?mn*1.25:0,Math.max(mxv*1.18,1000),4),gw=pw/3,bw=gw*0.3,Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph};
+ ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
+ G.forEach(function(g,gi){
+  var cx=L+gw*(gi+0.5),d=g[2]-g[1];
+  [[g[1],-bw-3,0.4],[g[2],3,1]].forEach(function(c){
+   var v=c[0],x=cx+c[1],y1=Y(Math.max(v,0)),y2=Y(Math.min(v,0)),col=(gi===2&&v<0)?PINK2:g[3];
+   s+='<rect x="'+x+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(1,y2-y1)+'" rx="4" style="fill:'+col+'" opacity="'+c[2]+'"/><text class="lbl" x="'+(x+bw/2)+'" y="'+(v<0?y2+15:y1-6)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
+  s+='<text x="'+cx+'" y="'+(H-B+20)+'" text-anchor="middle">'+g[0]+'</text>';
+  s+='<rect class="hit" x="'+(L+gw*gi)+'" y="'+Tp+'" width="'+gw+'" height="'+ph+'" data-tip="'+esc(g[0]+"|"+p.pl+": "+fmt(g[1])+"|"+p.cl+": "+fmt(g[2])+"|"+(d===0?"Sama saja":(d>0?"▲ Naik ":"▼ Turun ")+fmt(Math.abs(d))))+'"/>'});
+ s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--ink)" stroke-width="1.4"/>';
+ return sv(W,H,"Perbandingan bulan ini dengan bulan lalu pada rentang tanggal yang sama")+s+'</svg><div class="legend"><span><b class="dot" style="background:var(--muted);opacity:.4"></b>'+esc(p.pl)+'</span><span><b class="dot" style="background:var(--muted)"></b>'+esc(p.cl)+'</span></div>';
+}
+function trBars(T,W){
+ var pts=[],i;
+ for(i=1;i<T.length;i++){var c=T[i],q=T[i-1],a={i:c.i,e:c.e},b={i:q.i,e:q.e},lb=BLN[+c.k.slice(5,7)-1];
+  if(c.partial){if(c.last<10)continue;a=trUpTo(c,c.last);b=trUpTo(q,c.last);lb+="*"}
+  pts.push({lb:lb,i:trPct(a.i,b.i),e:trPct(a.e,b.e),a:a,b:b,pv:BLN[+q.k.slice(5,7)-1]})}
+ if(!pts.length)return'<p class="note">Belum ada pasangan bulan yang bisa dibandingkan.</p>';
+ W=W||440;var H=W>600?300:330,L=54,R=12,Tp=26,B=40,pw=W-L-R,ph=H-Tp-B,vals=[0],s="";
+ pts.forEach(function(x){vals.push(x.i||0,x.e||0)});
+ var mn=Math.min.apply(null,vals),mxv=Math.max.apply(null,vals),ys=ticks(mn<0?mn*1.3:0,Math.max(mxv*1.3,10),4),gw=pw/pts.length,bw=Math.min(56,gw*0.34);
+ var Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph};
+ var lab=function(v){return v===null?"n/a":(v>0?"+":"")+(Math.abs(v)<10?dec1(v):Math.round(v))+"%"};
+ ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+Math.round(v)+'%</text>'});
+ pts.forEach(function(g,gi){var cx=L+gw*(gi+0.5);
+  [["i",-bw-3,GRN],["e",3,PINK2]].forEach(function(c){var v=g[c[0]]||0,y1=Y(Math.max(v,0)),y2=Y(Math.min(v,0));
+   s+='<rect x="'+(cx+c[1])+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(1,y2-y1)+'" rx="4" style="fill:'+c[2]+'"/><text class="lbl" x="'+(cx+c[1]+bw/2)+'" y="'+(v<0?y2+15:y1-6)+'" text-anchor="middle">'+lab(g[c[0]])+'</text>'});
+  s+='<text x="'+cx+'" y="'+(H-B+18)+'" text-anchor="middle">'+g.lb+'</text><rect class="hit" x="'+(L+gw*gi)+'" y="'+Tp+'" width="'+gw+'" height="'+ph+'" data-tip="'+esc(g.lb+" vs "+g.pv+"|Uang masuk: "+lab(g.i)+" ("+fmt(g.b.i)+" → "+fmt(g.a.i)+")|Uang keluar: "+lab(g.e)+" ("+fmt(g.b.e)+" → "+fmt(g.a.e)+")")+'"/>'});
+ s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--ink)" stroke-width="1.4"/>';
+ return sv(W,H,"Persentase perubahan pemasukan dan pengeluaran dari bulan sebelumnya")+s+'</svg><div class="legend"><span><b class="dot" style="background:'+GRN+'"></b>Uang masuk</span><span><b class="dot" style="background:'+PINK2+'"></b>Uang keluar</span></div>';
+}
+function trCmpChart(p){
+ var a=p.a,b=p.b,W=440,H=330,L=54,R=12,Tp=26,B=48,pw=W-L-R,ph=H-Tp-B,s="";
+ var G=[["Uang masuk",b.i,a.i,GRN],["Uang keluar",b.e,a.e,PINK2],["Sisa uang",b.i-b.e,a.i-a.e,MAC]],vs=[0];
+ G.forEach(function(g){vs.push(g[1],g[2])});
+ var mn=Math.min.apply(null,vs),mxv=Math.max.apply(null,vs),ys=ticks(mn<0?mn*1.25:0,Math.max(mxv*1.18,1000),4),gw=pw/3,bw=Math.min(40,gw*0.34);
+ var Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph};
+ ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
+ G.forEach(function(g,gi){var cx=L+gw*(gi+0.5),d=g[2]-g[1];
+  [[g[1],-bw-3,0.4],[g[2],3,1]].forEach(function(c){var v=c[0],y1=Y(Math.max(v,0)),y2=Y(Math.min(v,0));
+   s+='<rect x="'+(cx+c[1])+'" y="'+y1+'" width="'+bw+'" height="'+Math.max(1,y2-y1)+'" rx="5" style="fill:'+g[3]+'" opacity="'+c[2]+'"/><text class="lbl" x="'+(cx+c[1]+bw/2)+'" y="'+(v<0?y2+15:y1-6)+'" text-anchor="middle">'+kfmt(v)+'</text>'});
+  s+='<text x="'+cx+'" y="'+(H-B+20)+'" text-anchor="middle">'+g[0]+'</text><rect class="hit" x="'+(L+gw*gi)+'" y="'+Tp+'" width="'+gw+'" height="'+ph+'" data-tip="'+esc(g[0]+"|"+p.pl+": "+fmt(g[1])+"|"+p.cl+": "+fmt(g[2])+"|Perubahan: "+(d>=0?"▲ naik ":"▼ turun ")+fmt(Math.abs(d)))+'"/>'});
+ s+='<line x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(0)+'" y2="'+Y(0)+'" style="stroke:var(--ink)" stroke-width="1.4"/>';
+ return sv(W,H,"Perbandingan bulan ini dengan bulan lalu pada rentang tanggal yang sama")+s+'</svg><div class="legend"><span><b class="dot" style="background:var(--muted);opacity:.45"></b>'+esc(p.pl)+'</span><span><b class="dot" style="background:var(--muted)"></b>'+esc(p.cl)+'</span></div>';
 }
 function trendSection(){
  var T=trMonths(),p=trPair(T);
@@ -689,7 +740,7 @@ function trendSection(){
   +'<div class="kpi '+(a.i-a.e>=0?"pos":"neg")+'"><small>Selisih bersih</small><b>'+fmt(a.i-a.e)+'</b><span class="sub">Sebelumnya '+fmt(b.i-b.e)+'</span></div>'
   +'<div class="kpi '+(ra>100?"neg":"pos")+'"><small>Pengeluaran dari pemasukan</small><b>'+Math.round(ra)+'%</b><span class="sub">Sebelumnya '+Math.round(rb)+'%</span></div></div>';
  var Pn=function(t,bd,c){return'<div class="panel fl '+c+'"><h3>'+t+'</h3>'+bd+'</div>'};
- return head+v+kp+'<div class="dgrid">'+Pn("Uang Masuk dan Uang Keluar Tiap Bulan",trMonthBars(T),"c7")+Pn("Bulan Ini vs Bulan Lalu",trCmp(p),"c5")+'</div>';
+ return head+v+kp+'<div class="dgrid">'+Pn("Uang Masuk dan Uang Keluar Tiap Bulan",trMonthBars(T),"c7")+Pn("Bulan Ini vs Bulan Lalu",trCmpChart(p),"c5")+Pn("Perubahan dari Bulan Sebelumnya (%)",trBars(T,900),"c12")+'</div>';
 }
 /* ===== Rencana anggaran, prediksi MA vs regresi ===== */
 function rngLabel(){var ks=BASE.months;if(!ks.length)return"";var f=function(k){var n=ID_BLN[+k.slice(5,7)-1];return n.charAt(0).toUpperCase()+n.slice(1)};var a=ks[0],b=ks[ks.length-1];return a===b?f(a)+" "+a.slice(0,4):f(a)+(a.slice(0,4)!==b.slice(0,4)?" "+a.slice(0,4):"")+" – "+f(b)+" "+b.slice(0,4)}
@@ -717,16 +768,32 @@ function fcChart(S,em,er){
  s+='<rect x="'+(X(n-1)+10)+'" y="'+Tp+'" width="'+(W-R-X(n-1)-10)+'" height="'+ph+'" fill="rgba(237,201,72,.2)"/><text x="'+(W-R-6)+'" y="'+(Tp+14)+'" text-anchor="end">Prediksi</text>';
  ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
  s+='<polyline fill="none" stroke="'+PINK2+'" stroke-width="3.2" stroke-linejoin="round" points="'+S.map(function(x,i){return X(i)+","+Y(x.e)}).join(" ")+'"/>';
- S.forEach(function(x,i){s+='<circle cx="'+X(i)+'" cy="'+Y(x.e)+'" r="5" '+(x.est?'style="fill:var(--surface)" stroke="'+PINK2+'" stroke-width="2.4"':'fill="'+PINK2+'"')+'><title>'+mlabel(x.k)+(x.est?' (proyeksi sebulan penuh)':'')+': '+fmt(x.e)+'</title></circle><text class="lbl" x="'+X(i)+'" y="'+(Y(x.e)-11)+'" text-anchor="middle">'+kfmt(x.e)+'</text>'});
- var pm=[[last.e].concat(em),"var(--ink)"],pr=[[last.e].concat(er),PINK];
+ S.forEach(function(x,i){s+='<circle cx="'+X(i)+'" cy="'+Y(x.e)+'" r="5" '+(x.est?'style="fill:var(--surface)" stroke="'+PINK2+'" stroke-width="2.4"':'fill="'+PINK2+'"')+'><title>'+mlabel(x.k)+(x.est?' (proyeksi sebulan penuh)':'')+'|Pengeluaran: '+fmt(x.e)+'</title></circle><text class="lbl" x="'+X(i)+'" y="'+(Y(x.e)-11)+'" text-anchor="middle">'+kfmt(x.e)+'</text>'});
+ var pm=[[last.e].concat(em),MAC],pr=[[last.e].concat(er),RGC];
  [pm,pr].forEach(function(c,ci){s+='<polyline fill="none" style="stroke:'+c[1]+'" stroke-width="2.6" stroke-dasharray="6 5" points="'+c[0].map(function(v,i){return X(n-1+i)+","+Y(v)}).join(" ")+'"/>'});
  for(j=0;j<H2;j++){
   var xm=X(n+j),upM=em[j]>=er[j];
-  s+='<circle cx="'+xm+'" cy="'+Y(em[j])+'" r="5.5" style="fill:var(--ink)"><title>Moving average '+mlabel(keys[n+j])+': '+fmt(em[j])+'</title></circle><text class="lbl" x="'+xm+'" y="'+(upM?Y(em[j])-11:Y(em[j])+21)+'" text-anchor="middle">'+kfmt(em[j])+'</text>';
-  s+='<rect x="'+(xm-5)+'" y="'+(Y(er[j])-5)+'" width="10" height="10" fill="'+PINK+'"><title>Regresi linier '+mlabel(keys[n+j])+': '+fmt(er[j])+'</title></rect><text class="lbl" x="'+xm+'" y="'+(upM?Y(er[j])+21:Y(er[j])-11)+'" text-anchor="middle">'+kfmt(er[j])+'</text>';
+  s+='<circle cx="'+xm+'" cy="'+Y(em[j])+'" r="5.5" style="fill:'+MAC+'"><title>'+mlabel(keys[n+j])+'|Moving average: '+fmt(em[j])+'|Regresi linier: '+fmt(er[j])+'</title></circle><text class="lbl" x="'+xm+'" y="'+(upM?Y(em[j])-11:Y(em[j])+21)+'" text-anchor="middle">'+kfmt(em[j])+'</text>';
+  s+='<rect x="'+(xm-5)+'" y="'+(Y(er[j])-5)+'" width="10" height="10" fill="'+RGC+'"><title>'+mlabel(keys[n+j])+'|Regresi linier: '+fmt(er[j])+'|Moving average: '+fmt(em[j])+'</title></rect><text class="lbl" x="'+xm+'" y="'+(upM?Y(er[j])+21:Y(er[j])-11)+'" text-anchor="middle">'+kfmt(er[j])+'</text>';
  }
  keys.forEach(function(k,i){s+='<text'+(i>=n?' class="lbl"':'')+' x="'+X(i)+'" y="'+(H-B+20)+'" text-anchor="middle">'+nm(k)+(i<n&&S[i].est?"*":"")+'</text>'});
- return sv(W,H,"Prediksi pengeluaran: moving average dibandingkan regresi linier")+s+'</svg><div class="legend"><span><i style="border-color:'+PINK2+'"></i>Pengeluaran aktual</span><span><i class="d" style="border-color:var(--ink)"></i>Moving average</span><span><i class="d" style="border-color:'+PINK+'"></i>Regresi linier</span>'+(last.est?'<span>* Bulan berjalan, diproyeksikan ke sebulan penuh</span>':'')+'</div>';
+ return sv(W,H,"Prediksi pengeluaran: moving average dibandingkan regresi linier")+s+'</svg><div class="legend"><span><i style="border-color:'+PINK2+'"></i>Pengeluaran aktual</span><span><i class="d" style="border-color:'+MAC+'"></i>Moving average</span><span><i class="d" style="border-color:'+RGC+'"></i>Regresi linier</span>'+(last.est?'<span>* Bulan berjalan, diproyeksikan ke sebulan penuh</span>':'')+'</div>';
+}
+var GRN="#59A14F",MAC="#4E79A7",RGC="#EDC948";
+function fcCompare(k1,k2,em,er){
+ var W=440,H=300,L=56,R=12,Tp=26,B=40,pw=W-L-R,ph=H-Tp-B,mx=Math.max(1000,em[0],em[1],er[0],er[1]),ys=ticks(0,mx*1.18,4),gw=pw/2,bw=gw*0.3,s="";
+ var Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph};
+ ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
+ [k1,k2].forEach(function(k,gi){
+  var cx=L+gw*(gi+0.5);
+  [[em[gi],-bw-3,MAC],[er[gi],3,RGC]].forEach(function(c){var y=Y(c[0]);s+='<rect x="'+(cx+c[1])+'" y="'+y+'" width="'+bw+'" height="'+Math.max(1,Y(0)-y)+'" rx="5" style="fill:'+c[2]+'"/><text class="lbl" x="'+(cx+c[1]+bw/2)+'" y="'+(y-6)+'" text-anchor="middle">'+kfmt(c[0])+'</text>'});
+  s+='<text x="'+cx+'" y="'+(H-B+20)+'" text-anchor="middle">'+k+'</text><rect class="hit" x="'+(L+gw*gi)+'" y="'+Tp+'" width="'+gw+'" height="'+ph+'" data-tip="'+esc(k+"|Moving average: "+fmt(em[gi])+"|Regresi linier: "+fmt(er[gi])+"|Selisih kedua metode: "+fmt(Math.abs(em[gi]-er[gi])))+'"/>'});
+ return sv(W,H,"Prediksi pengeluaran dua bulan ke depan: moving average dibandingkan regresi linier")+s+'</svg><div class="legend"><span><b class="dot" style="background:'+MAC+'"></b>Moving average</span><span><b class="dot" style="background:'+RGC+'"></b>Regresi linier</span></div>';
+}
+function fcErrRows(mm,mr,cnt,best){
+ if(!cnt)return'';
+ var mx=Math.max(mm,mr,1),r=function(nm,v,c,b){return'<div class="row" data-tip="'+esc(nm+"|Galat rata-rata: "+fmt(v)+(b?"|Paling akurat":""))+'"><span>'+nm+'</span><div class="track"><div class="fill" style="width:'+Math.max(2,v/mx*100)+'%;background:'+c+'"></div></div><span>'+fmt(v)+(b?' ✓':'')+'</span></div>'};
+ return'<p class="note" style="margin:12px 0 0">Galat uji (makin pendek makin akurat)</p>'+r("Moving average",mm,MAC,best==="ma")+r("Regresi linier",mr,RGC,best==="reg");
 }
 function forecastSection(){
  var head='<h3 class="sech">Prediksi bulan depan<span>Moving average dibandingkan dengan regresi linier</span></h3>',S=fcSeries(),n=S.length;
@@ -741,11 +808,61 @@ function forecastSection(){
  var nmBest=best==="ma"?"moving average":(best==="reg"?"regresi linier":"rata-rata kedua metode");
  var row=function(nmx,a,m,isBest){return'<tr><td>'+nmx+(isBest?' <span class="tag">terbaik</span>':'')+'</td><td>'+fmt(a[0])+'</td><td>'+fmt(a[1])+'</td><td>'+(cnt?fmt(m):'-')+'</td></tr>'};
  var sur=I1-E1;
- var side='<p class="lead">Prediksi pengeluaran <b>'+k1+'</b>: <b>'+fmt(E1)+'</b> ('+nmBest+'). Perkiraan pemasukan <b>'+fmt(I1)+'</b>, jadi selisih bersih <span class="'+(sur>=0?'ok':'bad')+'">'+(sur>=0?'+':'−')+fmt(Math.abs(sur))+'</span>.</p>'
+ var side='<p class="lead"><b>'+k1+'</b>: pengeluaran <b>'+fmt(E1)+'</b>, pemasukan <b>'+fmt(I1)+'</b>, selisih <span class="'+(sur>=0?'ok':'bad')+'">'+(sur>=0?'+':'−')+fmt(Math.abs(sur))+'</span></p>'
   +'<div class="tw"><table><thead><tr><th>Metode</th><th>'+k1+'</th><th>'+k2+'</th><th>Galat uji</th></tr></thead><tbody>'+row("Moving average (3 bln)",em,mm,best==="ma")+row("Regresi linier",er,mr,best==="reg")+'</tbody></table></div>'
-  +'<p class="note">'+(cnt?'Galat uji = rata-rata selisih tebakan dengan pengeluaran sebenarnya, diuji mundur pada '+cnt+' bulan. Makin kecil makin akurat.':'Belum bisa diuji (butuh minimal 3 bulan), jadi dipakai rata-rata kedua metode.')+(n<4?' Data baru '+n+' bulan, anggap hasilnya indikatif.':'')+(er[H2-1]<=0?' Regresi menyentuh Rp0 karena tren turun tajam dari data yang masih sedikit, jadi lebih mudah meleset.':'')+'</p>';
+  +'<p class="note">'+(cnt?'Galat uji: makin kecil makin akurat.':'Belum bisa diuji (butuh 3 bulan), dipakai rata-rata kedua metode.')+(n<4?' Data baru '+n+' bulan.':'')+(er[H2-1]<=0?' Regresi menyentuh Rp0 (data sedikit).':'')+'</p>';
+ var gl=S.map(function(x){return BLN[+x.k.slice(5,7)-1]}).concat(["Prediksi "+BLN[+monthAdd(S[n-1].k,1).slice(5,7)-1]]);
+ var pc=groupBars(gl,[{n:"Pemasukan",c:GRN,vals:ic.concat([I1])},{n:"Pengeluaran",c:PINK2,vals:e.concat([E1])}]);
  var Pn=function(t,bd,c){return'<div class="panel fl '+c+'"><h3>'+t+'</h3>'+bd+'</div>'};
- return head+'<div class="dgrid">'+Pn("Prediksi Pengeluaran per Bulan",fcChart(S,em,er),"c7")+Pn("Hasil Perbandingan",side,"c5")+'</div>';
+ return head+'<div class="dgrid">'+Pn("Prediksi Pengeluaran per Bulan",fcChart(S,em,er),"c7")+Pn("Perbandingan Metode",fcCompare(k1,k2,em,er)+fcErrRows(mm,mr,cnt,best),"c5")
+  +Pn("Prediksi Pemasukan dan Pengeluaran",pc,"c7")+Pn("Hasil Perbandingan",side,"c5")+'</div>';
+}
+/* ===== Tooltip ala Tableau (hover di komputer, tap di HP) ===== */
+var TIPEL=null;
+function enhance(root){
+ root.querySelectorAll("svg title").forEach(function(t){var q=t.parentNode;q.setAttribute("data-tip",t.textContent);if(q.tagName==="circle"&&!q.getAttribute("stroke")&&!/stroke/.test(q.getAttribute("style")||"")){q.setAttribute("stroke","transparent");q.setAttribute("stroke-width","16")}q.removeChild(t)});
+}
+function tipBuild(raw){
+ var a,i;
+ if(raw.indexOf("|")>=0)a=raw.split("|");
+ else if((i=raw.indexOf(" - "))>=0)a=[raw.slice(0,i),raw.slice(i+3)];
+ else if((i=raw.indexOf(": "))>=0)a=[raw.slice(0,i),raw.slice(i+2)];
+ else a=[raw];
+ TIPEL.textContent="";
+ var h=document.createElement("b");h.textContent=a[0];TIPEL.appendChild(h);
+ a.slice(1).forEach(function(l){var d=document.createElement("div"),j=l.indexOf(": ");d.className="tr";
+  if(j>0){var x=document.createElement("span"),y=document.createElement("strong");x.textContent=l.slice(0,j);y.textContent=l.slice(j+2);d.appendChild(x);d.appendChild(y)}else d.textContent=l;
+  TIPEL.appendChild(d)});
+}
+(function(){
+ TIPEL=document.createElement("div");TIPEL.id="tip";TIPEL.setAttribute("role","tooltip");document.body.appendChild(TIPEL);
+ var cur=null;
+ function hide(){TIPEL.style.display="none";if(cur){cur.classList.remove("hv");cur=null}}
+ function move(e){
+  var t=e.target&&e.target.closest?e.target.closest("[data-tip]"):null;
+  if(!t){hide();return}
+  if(t!==cur){if(cur)cur.classList.remove("hv");cur=t;t.classList.add("hv");tipBuild(t.getAttribute("data-tip"));TIPEL.style.display="block"}
+  var w=TIPEL.offsetWidth,h=TIPEL.offsetHeight,x=e.clientX+14,y=e.clientY+14;
+  if(x+w>window.innerWidth-8)x=e.clientX-w-14;if(x<8)x=8;
+  if(y+h>window.innerHeight-8)y=e.clientY-h-14;if(y<8)y=8;
+  TIPEL.style.left=x+"px";TIPEL.style.top=y+"px";
+ }
+ document.addEventListener("pointermove",move);document.addEventListener("pointerdown",move);
+ document.addEventListener("scroll",hide,true);document.documentElement.addEventListener("mouseleave",hide);
+})();
+function calHeat(P,C3){
+ var v=C3.v;if(!v)return'<p class="note">Belum ada data harian.</p>';
+ var y=+v.slice(0,4),m=+v.slice(5,7),dim=new Date(y,m,0).getDate(),sp={},thr=P.budget/DIM,n=C3.n||dim;
+ DATA.forEach(function(r){var d=dateOf(r);if(!d||d.getFullYear()!==y||d.getMonth()+1!==m)return;if(!r.debit)sp[d.getDate()]=(sp[d.getDate()]||0)+r.nominal});
+ var off=(new Date(y,m-1,1).getDay()+6)%7,h="",i,d;
+ ["Sen","Sel","Rab","Kam","Jum","Sab","Min"].forEach(function(x){h+='<div class="h">'+x+'</div>'});
+ for(i=0;i<off;i++)h+='<div></div>';
+ for(d=1;d<=dim;d++){
+  var q=sp[d]||0,st=d>n?"f":(q>2*thr&&q>0?"a":(q>thr&&q>0?"w":(q>0?"n":"z")));
+  var tx=st==="a"?"Anomali (lebih dari 2x batas)":(st==="w"?"Warning (melewati batas)":(st==="n"?"Normal":"Tidak ada belanja"));
+  h+='<div class="d '+st+'"'+(st==="f"?'':' data-tip="'+esc("Tgl "+d+" "+BLN[m-1]+"|Pengeluaran: "+fmt(q)+"|Batas aman: "+fmt(thr)+"|"+tx)+'"')+'><b>'+d+'</b><span>'+(q>0?kfmt(q):"")+'</span></div>';
+ }
+ return'<div class="cal">'+h+'</div>';
 }
 function renderOpt(){
  if(!BASE)return;
@@ -784,7 +901,7 @@ function renderOpt(){
   +forecastSection()
   +trendSection()
   +'<h3 class="sech">Pantau pengeluaran harian<span>Hari yang melewati batas aman</span></h3>'
-  +'<div class="dgrid">'+Pn("Adaptive Anomali"+(C3.v?" ("+mlabel(C3.v)+")":""),an,"c12")+'</div>';
+  +'<div class="dgrid">'+Pn("Kalender Pengeluaran Harian"+(C3.v?" ("+mlabel(C3.v)+")":""),calHeat(P,C3)+an.slice(C3.svg.length),"c12")+Pn("Grafik Batang Harian",an,"c12")+'</div>';enhance($("oout"));
 }
 
 ["tg","mo","dy","pg","inc","bal","stg","mon"].forEach(function(id){["input","change"].forEach(function(ev){$(id).addEventListener(ev,renderOpt)})});
