@@ -151,7 +151,7 @@ th{color:var(--muted);font-weight:700}tfoot td{font-weight:800;border-bottom:0}
 <body>
 <header class="hero"><div class="wrap">
  <small>Tugas Kecerdasan Bisnis</small>
- <h1>Laporan Keuangan Pribadi<br>September – November 2026</h1>
+ <h1>Laporan Keuangan Pribadi<br><span id="rng">September – November 2026</span></h1>
  <div class="chips"><span><b>Arshinta Maharani</b></span><span>NIM 241011700912</span><span>Kelas 05SIFP014</span><span>Dosen: LIESTIANI HASAN S.T., M.Kom.</span></div>
 </div></header>
 <nav class="tabs" aria-label="Pilih tampilan"><div class="rail">
@@ -369,7 +369,7 @@ function buildBase(rows){
  return{inc:inc,exp:exp,days:days,n:n,incM:inc/n,expM:exp/n,saldo:inc-exp,cats:list,daily:daily,months:Object.keys(daily).sort()};
 }
 function setData(rows,label,keep){
- DATA=rows;DLABEL=label;BASE=buildBase(rows);
+ DATA=rows;DLABEL=label;BASE=buildBase(rows);var rg=$("rng");if(rg)rg.textContent=rngLabel();
  if(!keep)TOUCH={};
  if(!TOUCH.inc)$("inc").value=Math.round(BASE.incM);
  if(!TOUCH.bal)$("bal").value=Math.round(BASE.saldo);
@@ -700,6 +700,62 @@ function trendSection(){
  var Pn=function(t,bd,c){return'<div class="panel fl '+c+'"><h3>'+t+'</h3>'+bd+'</div>'};
  return head+v+kp+'<div class="dgrid">'+Pn("Pemasukan dan Pengeluaran per Bulan",trLine(T),"c7")+Pn("Perubahan dari Bulan Sebelumnya",trBars(T),"c5")+'</div>';
 }
+/* ===== Rencana anggaran, prediksi MA vs regresi ===== */
+function rngLabel(){var ks=BASE.months;if(!ks.length)return"";var f=function(k){var n=ID_BLN[+k.slice(5,7)-1];return n.charAt(0).toUpperCase()+n.slice(1)};var a=ks[0],b=ks[ks.length-1];return a===b?f(a)+" "+a.slice(0,4):f(a)+(a.slice(0,4)!==b.slice(0,4)?" "+a.slice(0,4):"")+" – "+f(b)+" "+b.slice(0,4)}
+function planPanel(P,A){
+ var perDay=P.budget/DIM,eDay=P.E/DIM,txt,cutTxt;
+ if(P.need<=0)txt='Saldo sekarang <b>'+fmt(P.S)+'</b> sudah melewati target <b>'+fmt(P.T)+'</b>, jadi tidak perlu menabung tambahan. Batas belanja di bawah menjaga agar saldo tetap aman.';
+ else if(P.bad||!isFinite(P.N))txt='Target <b>'+fmt(P.T)+'</b> belum realistis dengan pengaturan sekarang. Perpanjang jangka waktu atau turunkan target.';
+ else txt='Target <b>'+fmt(P.T)+'</b>, saldo sekarang <b>'+fmt(P.S)+'</b>, jadi perlu menabung <b>'+fmt(P.need)+'</b>. Sisihkan <b>'+fmt(P.per)+'</b> per bulan selama <b>'+dec1(P.N)+' bulan</b> (tercapai sekitar <b>'+whenLabel(P.N)+'</b>). Artinya belanja maksimal <b>'+fmt(P.budget)+'</b> per bulan atau <b>'+fmt(perDay)+'</b> per hari.';
+ cutTxt='Saat ini rata-rata belanjamu <b>'+fmt(P.E)+'</b> per bulan (<b>'+fmt(eDay)+'</b> per hari). '+(A.cut>0?'Kamu perlu hemat <b>'+fmt(A.cut)+'</b> per bulan ('+dec1(P.E>0?A.cut/P.E*100:0)+'%). Rinciannya per kategori ada di tabel ini.':'Belanjamu sudah di bawah batas, jadi aman.');
+ var rows=A.rows.map(function(r){var h=r.now-r.nw;return'<tr><td>'+esc(r.nama)+'</td><td><span class="tag'+(r.want?' w':'')+'">'+(r.want?'Keinginan':'Kebutuhan')+'</span></td><td>'+fmt(r.now)+'</td><td><b>'+fmt(r.nw)+'</b></td><td>'+fmt(r.nw/DIM)+'</td><td>'+(h>0.5?'−'+fmt(h):'-')+'</td></tr>'}).join("");
+ var tn=sum(A.rows.map(function(r){return r.now})),tw=sum(A.rows.map(function(r){return r.nw}));
+ return'<div class="panel" style="margin:6px"><p class="lead">'+txt+'</p><p class="lead">'+cutTxt+'</p><div class="tw"><table><thead><tr><th>Kategori</th><th>Jenis</th><th>Sekarang /bln</th><th>Anggaran /bln</th><th>Per hari</th><th>Hemat /bln</th></tr></thead><tbody>'+rows+'</tbody><tfoot><tr><td>Total</td><td></td><td>'+fmt(tn)+'</td><td>'+fmt(tw)+'</td><td>'+fmt(tw/DIM)+'</td><td>'+(tn-tw>0.5?'−'+fmt(tn-tw):'-')+'</td></tr></tfoot></table></div></div>';
+}
+function monthAdd(k,off){var y=+k.slice(0,4),m=+k.slice(5,7)-1+off;y+=Math.floor(m/12);m=((m%12)+12)%12;return y+"-"+("0"+(m+1)).slice(-2)}
+function fcSeries(){var out=[];trMonths().forEach(function(m){var e=m.e;if(m.partial){if(m.last<10)return;e=e*DIM/m.last}out.push({k:m.k,i:m.i,e:e,est:m.partial})});return out}
+function fcMA(a,w){var x=a.slice(-w);return sum(x)/x.length}
+function fcMAn(a,h){var r=a.slice(),k;for(k=0;k<h;k++)r.push(fcMA(r,3));return r[r.length-1]}
+function fcReg(a,h){var n=a.length;if(n<2)return a[0]||0;var mx=(n+1)/2,my=sum(a)/n,sxy=0,sxx=0,i;for(i=0;i<n;i++){sxy+=(i+1-mx)*(a[i]-my);sxx+=(i+1-mx)*(i+1-mx)}var b=sxy/sxx;return Math.max(0,my-b*mx+b*(n+h))}
+function fcChart(S,em,er){
+ var n=S.length,H2=em.length,tot=n+H2,W=640,H=330,L=74,R=26,Tp=30,B=44,pw=W-L-R,ph=H-Tp-B,mx=1000,s="",last=S[n-1],keys=S.map(function(x){return x.k}),j;
+ for(j=1;j<=H2;j++)keys.push(monthAdd(last.k,j));
+ var yd=keys[0].slice(0,4)!==keys[keys.length-1].slice(0,4),nm=function(k){return BLN[+k.slice(5,7)-1]+(yd?" '"+k.slice(2,4):"")};
+ S.forEach(function(x){mx=Math.max(mx,x.e)});em.concat(er).forEach(function(v){mx=Math.max(mx,v)});
+ var ys=ticks(0,mx*1.2,4),X=function(i){return L+30+(pw-60)*(i/(tot-1))},Y=function(v){return Tp+ph-(v-ys.lo)/(ys.hi-ys.lo)*ph};
+ s+='<rect x="'+(X(n-1)+10)+'" y="'+Tp+'" width="'+(W-R-X(n-1)-10)+'" height="'+ph+'" fill="rgba(229,143,174,.14)"/><text x="'+(W-R-6)+'" y="'+(Tp+14)+'" text-anchor="end">Prediksi</text>';
+ ys.a.forEach(function(v){s+='<line class="ax" x1="'+L+'" x2="'+(W-R)+'" y1="'+Y(v)+'" y2="'+Y(v)+'"/><text x="'+(L-8)+'" y="'+(Y(v)+4)+'" text-anchor="end">'+kfmt(v)+'</text>'});
+ s+='<polyline fill="none" stroke="'+PINK2+'" stroke-width="3.2" stroke-linejoin="round" points="'+S.map(function(x,i){return X(i)+","+Y(x.e)}).join(" ")+'"/>';
+ S.forEach(function(x,i){s+='<circle cx="'+X(i)+'" cy="'+Y(x.e)+'" r="5" '+(x.est?'style="fill:var(--surface)" stroke="'+PINK2+'" stroke-width="2.4"':'fill="'+PINK2+'"')+'><title>'+mlabel(x.k)+(x.est?' (proyeksi sebulan penuh)':'')+': '+fmt(x.e)+'</title></circle><text class="lbl" x="'+X(i)+'" y="'+(Y(x.e)-11)+'" text-anchor="middle">'+kfmt(x.e)+'</text>'});
+ var pm=[[last.e].concat(em),"var(--ink)"],pr=[[last.e].concat(er),PINK];
+ [pm,pr].forEach(function(c,ci){s+='<polyline fill="none" style="stroke:'+c[1]+'" stroke-width="2.6" stroke-dasharray="6 5" points="'+c[0].map(function(v,i){return X(n-1+i)+","+Y(v)}).join(" ")+'"/>'});
+ for(j=0;j<H2;j++){
+  var xm=X(n+j),upM=em[j]>=er[j];
+  s+='<circle cx="'+xm+'" cy="'+Y(em[j])+'" r="5.5" style="fill:var(--ink)"><title>Moving average '+mlabel(keys[n+j])+': '+fmt(em[j])+'</title></circle><text class="lbl" x="'+xm+'" y="'+(upM?Y(em[j])-11:Y(em[j])+21)+'" text-anchor="middle">'+kfmt(em[j])+'</text>';
+  s+='<rect x="'+(xm-5)+'" y="'+(Y(er[j])-5)+'" width="10" height="10" fill="'+PINK+'"><title>Regresi linier '+mlabel(keys[n+j])+': '+fmt(er[j])+'</title></rect><text class="lbl" x="'+xm+'" y="'+(upM?Y(er[j])+21:Y(er[j])-11)+'" text-anchor="middle">'+kfmt(er[j])+'</text>';
+ }
+ keys.forEach(function(k,i){s+='<text'+(i>=n?' class="lbl"':'')+' x="'+X(i)+'" y="'+(H-B+20)+'" text-anchor="middle">'+nm(k)+(i<n&&S[i].est?"*":"")+'</text>'});
+ return sv(W,H,"Prediksi pengeluaran: moving average dibandingkan regresi linier")+s+'</svg><div class="legend"><span><i style="border-color:'+PINK2+'"></i>Pengeluaran aktual</span><span><i class="d" style="border-color:var(--ink)"></i>Moving average</span><span><i class="d" style="border-color:'+PINK+'"></i>Regresi linier</span>'+(last.est?'<span>* Bulan berjalan, diproyeksikan ke sebulan penuh</span>':'')+'</div>';
+}
+function forecastSection(){
+ var head='<h3 class="sech">Prediksi bulan depan<span>Moving average dibandingkan dengan regresi linier</span></h3>',S=fcSeries(),n=S.length;
+ if(n<2)return head+'<div class="panel" style="margin:6px"><p class="note" style="margin:0">Butuh minimal 2 bulan data. Bulan berjalan baru dipakai setelah lewat tgl 10.</p></div>';
+ var H2=2,e=S.map(function(x){return x.e}),ic=S.map(function(x){return x.i}),em=[],er=[],im=[],ir=[],k,t;
+ for(k=1;k<=H2;k++){em.push(fcMAn(e,k));er.push(fcReg(e,k));im.push(fcMAn(ic,k));ir.push(fcReg(ic,k))}
+ var cnt=0,bm=0,br=0;
+ for(t=2;t<n;t++){cnt++;bm+=Math.abs(fcMA(e.slice(0,t),3)-e[t]);br+=Math.abs(fcReg(e.slice(0,t),1)-e[t])}
+ var mm=cnt?bm/cnt:0,mr=cnt?br/cnt:0,best=!cnt?"avg":(mm<=mr?"ma":"reg");
+ var pick=function(a,b){return best==="ma"?a:(best==="reg"?b:(a+b)/2)};
+ var E1=pick(em[0],er[0]),I1=pick(im[0],ir[0]),k1=mlabel(monthAdd(S[n-1].k,1)),k2=mlabel(monthAdd(S[n-1].k,2));
+ var nmBest=best==="ma"?"moving average":(best==="reg"?"regresi linier":"rata-rata kedua metode");
+ var row=function(nmx,a,m,isBest){return'<tr><td>'+nmx+(isBest?' <span class="tag">terbaik</span>':'')+'</td><td>'+fmt(a[0])+'</td><td>'+fmt(a[1])+'</td><td>'+(cnt?fmt(m):'-')+'</td></tr>'};
+ var sur=I1-E1;
+ var side='<p class="lead">Prediksi pengeluaran <b>'+k1+'</b>: <b>'+fmt(E1)+'</b> ('+nmBest+'). Perkiraan pemasukan <b>'+fmt(I1)+'</b>, jadi selisih bersih <span class="'+(sur>=0?'ok':'bad')+'">'+(sur>=0?'+':'−')+fmt(Math.abs(sur))+'</span>.</p>'
+  +'<div class="tw"><table><thead><tr><th>Metode</th><th>'+k1+'</th><th>'+k2+'</th><th>Galat uji</th></tr></thead><tbody>'+row("Moving average (3 bln)",em,mm,best==="ma")+row("Regresi linier",er,mr,best==="reg")+'</tbody></table></div>'
+  +'<p class="note">'+(cnt?'Galat uji = rata-rata selisih tebakan dengan pengeluaran sebenarnya, diuji mundur pada '+cnt+' bulan. Makin kecil makin akurat.':'Belum bisa diuji (butuh minimal 3 bulan), jadi dipakai rata-rata kedua metode.')+(n<4?' Data baru '+n+' bulan, anggap hasilnya indikatif.':'')+(er[H2-1]<=0?' Regresi menyentuh Rp0 karena tren turun tajam dari data yang masih sedikit, jadi lebih mudah meleset.':'')+'</p>';
+ var Pn=function(t,bd,c){return'<div class="panel fl '+c+'"><h3>'+t+'</h3>'+bd+'</div>'};
+ return head+'<div class="dgrid">'+Pn("Prediksi Pengeluaran per Bulan",fcChart(S,em,er),"c7")+Pn("Hasil Perbandingan",side,"c5")+'</div>';
+}
 function renderOpt(){
  if(!BASE)return;
  var mx=Math.max(1000,Math.ceil(pf("inc")/DIM/500)*500);$("dy").max=mx;if(+$("dy").value>mx)$("dy").value=mx;
@@ -713,13 +769,6 @@ function renderOpt(){
   +'<div class="kpi '+(A.cut>0?"neg":"pos")+'"><small>Harus hemat per bulan</small><b>'+(A.cut>0?fmt(A.cut)+' <u>'+dec1(perCut)+'%</u>':"Aman")+'</b></div>'
   +'<div class="kpi"><small>Target tercapai dalam</small><b>'+nTxt+'</b></div></div>';
  var warn=P.need>0&&P.bad?'<div class="verdict warn">'+(mode===1?'Target terlalu berat untuk '+P.N+' bulan. Perpanjang minimal <b>'+Math.ceil(P.need/Math.max(P.I,1))+' bulan</b>.':'Batas harian ini tidak menyisakan tabungan. Turunkan batasnya.')+'</div>':'';
- /* prediksi pemasukan & pengeluaran */
- var me=monthEq().filter(function(x){return x.e>0}),nm=me.length,pr='<p class="note">Data bulanan belum cukup.</p>';
- if(nm>0){
-  var wsum=nm*(nm+1)/2,HAi=sum(me.map(function(x){return x.i}))/nm,HAe=sum(me.map(function(x){return x.e}))/nm,WMi=sum(me.map(function(x,i){return x.i*(i+1)}))/wsum,WMe=sum(me.map(function(x,i){return x.e*(i+1)}))/wsum,lastM=me[nm-1];
-  var gl=me.map(function(x){return mlabel(x.k)}).concat(["Prediksi bulan depan"]),vi=me.map(function(x){return x.i}).concat([WMi]),ve=me.map(function(x){return x.e}).concat([WMe]);
-  pr=groupBars(gl,[{n:"Pemasukan",c:"#8c8c8c",vals:vi},{n:"Pengeluaran",c:PINK2,vals:ve}])+'<div class="legend"><span>Prediksi = rata-rata berbobot (bulan terbaru bobot terbesar)</span></div>';
- }
  /* simulasi */
  var pg=pf("pg")/100,Hh=mode===1?P.N:(isFinite(P.N)&&P.N>0?Math.ceil(P.N):3),perNew=P.I-P.E*(1-pg),projNo=P.S+pace*Hh,projPg=P.S+perNew*Hh,gap=projPg-P.T;
  var sim='<p class="lead">Pangkas <b>'+dec1(pg*100)+'%</b> (hemat '+fmt(P.E*pg)+'/bln) &bull; '+(gap>=0?'<span class="ok">Target tercapai</span>':'<span class="bad">Kurang '+fmt(-gap)+'</span>')+'</p><div class="vc">'+barsN([["Saldo sekarang",P.S],["Tanpa pangkas",projNo],["Pangkas "+dec1(pg*100)+"%",projPg],["Target",P.T]])+'</div>';
@@ -734,13 +783,17 @@ function renderOpt(){
  var A0=Object.keys(met).reduce(function(t,k){return t+met[k]},0)/BASE.n;var mi=Object.keys(met).map(function(k){return[k,met[k],met[k]+met[k]/BASE.n]}).sort(function(a,b){return b[2]-a[2]});
  var kt=cmpBars(A.rows.map(function(r){return[r.nama,r.now,r.nw]}),"Sekarang","Anggaran");
  var Pn=function(t,b,c){return'<div class="panel fl '+(c||"")+'"><h3>'+t+'</h3>'+b+'</div>'};
- $("oout").innerHTML=warn+kp+trendSection()
+ $("oout").innerHTML=warn+kp
+  +'<h3 class="sech">Rencana tabungan<span>Anggaran per kategori, batas harian, dan lama target tercapai</span></h3>'
+  +planPanel(P,A)
   +'<div class="dgrid">'
-  +Pn("Prediksi Pemasukan dan Pengeluaran",pr,"c6")+Pn("Simulasi Pangkas Belanja",sim,"c6")
-  +'<div class="panel c6">'+g1+'</div><div class="panel c6">'+g2+'</div>'
-  +Pn("Adaptive Anomali"+(C3.v?" ("+mlabel(C3.v)+")":""),an,"c12")
-  +Pn("Prediksi Total Saldo",saldoLine([0,1,2,3].map(function(k){return P.S+k*A0}),P.T),"c6")+Pn("Optimasi Pengeluaran per Kategori",kt,"c6")
-  +'</div>';
+  +Pn("Simulasi Pangkas Belanja",sim,"c6")+'<div class="panel c6">'+g2+'</div>'
+  +'<div class="panel c6">'+g1+'</div>'+Pn("Prediksi Total Saldo",saldoLine([0,1,2,3].map(function(k){return P.S+k*A0}),P.T),"c6")
+  +'</div>'
+  +forecastSection()
+  +trendSection()
+  +'<h3 class="sech">Pantau pengeluaran harian<span>Hari yang melewati batas aman</span></h3>'
+  +'<div class="dgrid">'+Pn("Adaptive Anomali"+(C3.v?" ("+mlabel(C3.v)+")":""),an,"c12")+'</div>';
 }
 
 ["tg","mo","dy","pg","inc","bal","stg","mon"].forEach(function(id){["input","change"].forEach(function(ev){$(id).addEventListener(ev,renderOpt)})});
@@ -803,22 +856,22 @@ async function syncSheets(auto){
  SYNC.busy=true;SYNC.paused=false;
  if(!auto)setStatus("busy","Menghubungkan ke Google Sheets…");
  try{
-  var res=await Promise.all(TABS.map(function(t){
+  var EMPTY=[],res=await Promise.all(TABS.map(function(t){
    return fetch("https://docs.google.com/spreadsheets/d/"+SHEET_ID+"/gviz/tq?tqx=out:csv&headers=1&gid="+t.gid+"&_="+Date.now(),{cache:"no-store"})
     .then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.text()})
-    .then(function(x){var p=parseTab(x,t);if(!p)throw new Error("Format tab "+t.n+" tidak dikenali");return p});
+    .then(function(x){var p=parseTab(x,t);if(!p){EMPTY.push(t.n);return[]}return p});
   }));
   var all=[].concat.apply([],res),c=applyData(all,"Google Sheets",true);
   SYNC.time=new Date();
-  setStatus("ok","Tersambung • diperbarui "+jam(SYNC.time));
+  setStatus("ok","Tersambung • diperbarui "+jam(SYNC.time)+(EMPTY.length?" • tab "+EMPTY.join(", ")+" belum ada data":""));
  }catch(e){
   if(!auto||!SYNC.time)setStatus("off","Belum tersambung, memakai data tersimpan ("+SNAP_DATE+")");
  }
  SYNC.busy=false;
 }
 ["syn1","osyn","tsyn"].forEach(function(id){$(id).addEventListener("click",function(){syncSheets(false)})});
-setInterval(function(){if(document.visibilityState==="visible")syncSheets(true)},120000);
-document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&SYNC.time&&Date.now()-SYNC.time>60000)syncSheets(true)});
+setInterval(function(){if(document.visibilityState==="visible")syncSheets(true)},60000);
+document.addEventListener("visibilitychange",function(){if(document.visibilityState==="visible"&&SYNC.time&&Date.now()-SYNC.time>20000)syncSheets(true)});
 try{applyData(SAMPLE,"Data tersimpan "+SNAP_DATE,false)}catch(e){}
 setStatus("busy","Menghubungkan ke Google Sheets…");
 syncSheets(false);
