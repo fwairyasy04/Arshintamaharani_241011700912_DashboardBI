@@ -162,6 +162,13 @@ th{color:var(--ink);font-weight:700;background:var(--head)}tfoot td{font-weight:
 .chart [data-tip]{cursor:pointer}.row[data-tip]{cursor:pointer}
 .chart [data-tip].hv:not(.hit){stroke:var(--ink);stroke-width:2}
 .chart .hit{fill:transparent}.chart .hit.hv{fill:rgba(120,130,120,.14)}
+.lamp{display:inline-block;margin-left:10px;padding:2px 13px;border-radius:99px;font-size:.78rem;font-weight:800;color:#fff;vertical-align:middle;letter-spacing:.04em}.lamp.l0{background:#59A14F}.lamp.l1{background:#EDC948;color:#333}.lamp.l2{background:var(--pink2)}
+.ewc{display:grid;grid-template-columns:1fr 2fr;gap:12px;margin:0 0 12px}.ewk{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:0 0 12px}
+.ewp{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin:0 0 12px}.ewp span{display:block;font-size:.85rem;color:var(--muted);font-weight:700;margin-bottom:4px}
+.ntl{display:grid;gap:8px}.nt{display:flex;gap:12px;align-items:flex-start;border:1px solid var(--line);border-left:6px solid #59A14F;border-radius:12px;padding:10px 14px;line-height:1.5}
+.nt.l1{border-left-color:#EDC948}.nt.l2{border-left-color:var(--pink2)}.nt b{display:block}.nt .nl{flex:none;font-size:.68rem;font-weight:800;letter-spacing:.06em;color:var(--muted);padding-top:3px;min-width:78px}
+.bdg{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:99px;background:var(--pink2);color:#fff;font-size:.68rem;font-weight:800;text-align:center;margin-left:6px;padding:0 5px;vertical-align:middle}.bdg.y{background:#EDC948;color:#333}
+@media(max-width:1000px){.ewk{grid-template-columns:1fr 1fr}.ewc,.ewp{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -893,6 +900,90 @@ function calHeat(P,C3){
  }
  return'<div class="cal">'+h+'</div>';
 }
+/* ===== Peringatan Dini Anggaran (di dalam dashboard) ===== */
+var EWM=null,EWD=null;
+function ewMonths(){return BASE.months.filter(function(k){return Object.keys(BASE.daily[k].e).some(function(d){return BASE.daily[k].e[d]>0})})}
+function ewDefM(){var ms=ewMonths();return ms.length?ms[ms.length-1]:(BASE.months.length?BASE.months[BASE.months.length-1]:null)}
+function ewDefD(m){
+ var y=+m.slice(0,4),mo=+m.slice(5,7),now=new Date(),dim=new Date(y,mo,0).getDate(),mx=BASE.daily[m]?BASE.daily[m].max:DIM;
+ if(now.getFullYear()===y&&now.getMonth()+1===mo)return Math.max(1,Math.min(DIM,now.getDate()));
+ if(m===BASE.months[BASE.months.length-1]&&mx<dim)return Math.max(1,Math.min(DIM,mx));
+ return DIM;
+}
+function ewCalc(P){
+ var m=EWM&&BASE.daily[EWM]?EWM:ewDefM();if(!m||!P)return null;
+ var d=EWD!==null?EWD:ewDefD(m);d=Math.max(1,Math.min(DIM,d));
+ var y=+m.slice(0,4),mo=+m.slice(5,7),B=P.budget,thr=B/DIM,e=BASE.daily[m].e,spent=0,today=e[d]||0,an=0,wn=0,i;
+ for(i=1;i<=d;i++){var q=e[i]||0;spent+=q;if(q>2*thr&&q>0)an++;else if(q>thr&&q>0)wn++}
+ var pct=B>0?spent/B:0,proj=spent/d*DIM,ratio=B>0?proj/B:0,sisa=B-spent,sisaH=DIM-d,lv=0,N=[];
+ if(B>0){if(spent>=B)lv=2;else if(d>=5&&ratio>1.1)lv=2;else if(d>=5&&ratio>0.9)lv=1}
+ var tl=mlabel(m),head;
+ if(B<=0)N.push({lv:1,t:"Anggaran belum bisa dihitung",m:"Target tabungan terlalu berat untuk pemasukan sekarang. Perpanjang jangka waktu atau turunkan target."});
+ else if(spent>=B)N.push({lv:2,t:"Anggaran bulan ini terlampaui",m:"Belanja sampai tanggal "+d+" "+fmt(spent)+", sudah "+Math.round(pct*100)+"% dari anggaran "+fmt(B)+". Hentikan belanja Keinginan dan tinjau lama target."});
+ else if(d<5)N.push({lv:0,t:"Data bulan masih awal",m:"Baru "+d+" hari tercatat ("+fmt(spent)+"). Proyeksi akhir bulan dipakai mulai hari ke-5."});
+ else if(lv===2)N.push({lv:2,t:"Bahaya: anggaran akan jebol",m:"Belanja sampai tanggal "+d+" "+fmt(spent)+". Jika pola ini berlanjut, belanja akhir bulan diproyeksikan "+fmt(proj)+" ("+Math.round(ratio*100)+"% dari anggaran "+fmt(B)+")."});
+ else if(lv===1)N.push({lv:1,t:"Waspada: mendekati batas anggaran",m:"Belanja sampai tanggal "+d+" "+fmt(spent)+". Proyeksi akhir bulan "+fmt(proj)+" ("+Math.round(ratio*100)+"% dari anggaran). Kurangi belanja Keinginan."});
+ else N.push({lv:0,t:"Aman",m:"Belanja sampai tanggal "+d+" "+fmt(spent)+" ("+Math.round(pct*100)+"% dari anggaran). Proyeksi akhir bulan "+fmt(proj)+" ("+Math.round(ratio*100)+"% dari anggaran). Pertahankan kebiasaan ini."});
+ if(today>2*thr&&today>0){N.push({lv:2,t:"Anomali belanja harian",m:"Belanja tanggal "+d+" sebesar "+fmt(today)+", yaitu "+dec1(today/thr)+" kali batas harian "+fmt(thr)+"."});if(lv<2)lv=2}
+ else if(an+wn>0)N.push({lv:1,t:"Hari boros bulan ini",m:"Sampai tanggal "+d+" ada "+an+" hari anomali (lebih dari 2x batas) dan "+wn+" hari warning (melewati batas harian)."});
+ if(B>0&&spent<B&&sisaH>0)N.push({lv:0,t:"Batas belanja baru untuk sisa bulan",m:"Sisa jatah "+fmt(sisa)+" untuk "+sisaH+" hari, jadi maksimal "+fmt(sisa/sisaH)+" per hari (batas awal "+fmt(thr)+")."});
+ /* pemasukan turun */
+ var pm=mo===1?(y-1)+"-12":y+"-"+("0"+(mo-1)).slice(-2),ci=0,pi=0,hasPrev=BASE.months.indexOf(pm)>=0;
+ DATA.forEach(function(r){if(!r.debit)return;var dt=dateOf(r);if(!dt)return;var k=dt.getFullYear()+"-"+("0"+(dt.getMonth()+1)).slice(-2),dd=Math.min(DIM,dt.getDate());if(dd>d)return;if(k===m)ci+=r.nominal;else if(k===pm)pi+=r.nominal});
+ if(hasPrev&&d>=10&&pi>0&&ci<pi*0.85)N.push({lv:1,t:"Pemasukan turun",m:"Pemasukan sampai tanggal "+d+" "+fmt(ci)+", turun "+dec1((1-ci/pi)*100)+"% dibanding bulan lalu pada tanggal yang sama ("+fmt(pi)+"). Hitung ulang anggaran dan lama target."});
+ /* saldo metode */
+ var endD=new Date(y,mo-1,d,23,59,59),bal={};
+ DATA.forEach(function(r){var dt=dateOf(r);if(dt&&dt>endD)return;var k=r.metode||"Lainnya";bal[k]=(bal[k]||0)+(r.debit?r.nominal:-r.nominal)});
+ var bk=Object.keys(bal).sort(function(a,b){return bal[b]-bal[a]});
+ bk.forEach(function(k){if(bal[k]<0&&bal[bk[0]]>0)N.push({lv:1,t:"Saldo "+k+" minus",m:"Saldo "+k+" kurang "+fmt(-bal[k])+". Pindahkan dana dari "+bk[0]+" ("+fmt(bal[bk[0]])+") atau catat top up."})});
+ /* kategori */
+ var cat={},wsp=0,inm=0,tot=0;
+ DATA.forEach(function(r){var dt=dateOf(r);if(!dt||dt.getFullYear()!==y||dt.getMonth()+1!==mo||Math.min(DIM,dt.getDate())>d)return;
+  if(r.debit)inm+=r.nominal;else{var c=r.kategori||"Lainnya";cat[c]=(cat[c]||0)+r.nominal;tot+=r.nominal;if(/want|keinginan/i.test(r.grup))wsp+=r.nominal}});
+ var ck=Object.keys(cat).sort(function(a,b){return cat[b]-cat[a]});
+ if(tot>0&&cat[ck[0]]/tot>0.4)N.push({lv:0,t:"Kategori dominan",m:ck[0]+" mengambil "+Math.round(cat[ck[0]]/tot*100)+"% dari belanja bulan ini ("+fmt(cat[ck[0]])+"). Mulai berhemat dari sini."});
+ if(inm>0&&wsp/inm>0.3)N.push({lv:1,t:"Belanja Keinginan tinggi",m:"Belanja Keinginan "+Math.round(wsp/inm*100)+"% dari pemasukan bulan ini (acuan 30%). Tunda pembelian yang tidak mendesak."});
+ /* rencana pangkas */
+ var A=alloc(P),rows=A.rows.filter(function(r){return r.now-r.nw>0.5}).sort(function(a,b){return(b.now-b.nw)-(a.now-a.nw)}).slice(0,3);
+ if(A.cut>0&&rows.length)N.push({lv:0,t:"Rencana pangkas per bulan",m:"Agar sesuai anggaran, kurangi "+rows.map(function(r){return r.nama+" "+fmt(r.now)+" menjadi "+fmt(r.nw)+" (hemat "+fmt(r.now-r.nw)+")"}).join("; ")+"."});
+ N.sort(function(a,b){return b.lv-a.lv});
+ return{m:m,d:d,B:B,thr:thr,spent:spent,pct:pct,proj:proj,ratio:ratio,sisa:sisa,sisaH:sisaH,lv:lv,N:N,tl:tl};
+}
+function ewBody(S){
+ if(!S)return'<p class="note">Belum ada data transaksi.</p>';
+ var nm=["AMAN","WASPADA","BAHAYA"],cl=["l0","l1","l2"],bar=function(p,c,tip){return'<div class="track"><div class="fill '+c+'" style="width:'+Math.max(1,Math.min(100,p*100))+'%"'+(tip?' data-tip="'+esc(tip)+'"':'')+'></div></div>'};
+ var kp='<div class="ewk">'
+  +'<div class="kpi '+(S.pct>=1?"neg":"pos")+'"><small>Anggaran terpakai</small><b>'+Math.round(S.pct*100)+'%</b><span class="sub">'+fmt(S.spent)+' dari '+fmt(S.B)+'</span></div>'
+  +'<div class="kpi '+(S.ratio>1.1?"neg":"pos")+'"><small>Proyeksi akhir bulan</small><b>'+fmt(S.proj)+'</b><span class="sub">'+Math.round(S.ratio*100)+'% dari anggaran</span></div>'
+  +'<div class="kpi"><small>Batas belanja per hari</small><b>'+fmt(S.thr)+'</b><span class="sub">Anggaran ÷ '+DIM+' hari</span></div>'
+  +'<div class="kpi"><small>Sisa jatah per hari</small><b>'+(S.sisaH>0?fmt(Math.max(0,S.sisa)/S.sisaH):"-")+'</b><span class="sub">'+(S.sisaH>0?'Untuk '+S.sisaH+' hari tersisa':'Bulan sudah berakhir')+'</span></div></div>';
+ var pb='<div class="ewp"><div><span>Waktu berjalan: hari ke-'+S.d+' dari '+DIM+'</span>'+bar(S.d/DIM,"",'Waktu berjalan: '+Math.round(S.d/DIM*100)+'%')+'</div>'
+  +'<div><span>Anggaran terpakai: '+Math.round(S.pct*100)+'%</span>'+bar(S.pct,S.pct>=1||S.ratio>1.1?"r":(S.ratio>0.9?"a":""),'Anggaran terpakai: '+fmt(S.spent)+' dari '+fmt(S.B))+'</div></div>';
+ var nl=S.N.map(function(n){return'<div class="nt '+cl[n.lv]+'"><span class="nl">'+(n.lv===2?"PERINGATAN":(n.lv===1?"WASPADA":"INFO"))+'</span><div><b>'+esc(n.t)+'</b>'+esc(n.m)+'</div></div>'}).join("");
+ return kp+pb+'<div class="ntl">'+nl+'</div>';
+}
+function ewPanel(P){
+ var S=ewCalc(P);if(!S)return'';
+ var opts=ewMonths().map(function(k){return'<option value="'+k+'"'+(k===S.m?' selected':'')+'>'+mlabel(k)+'</option>'}).join("");
+ return'<div class="dgrid"><div class="panel fl c12 ew"><h3>Peringatan Dini Anggaran <span class="lamp '+["l0","l1","l2"][S.lv]+'" id="ewl">'+["AMAN","WASPADA","BAHAYA"][S.lv]+'</span></h3>'
+  +'<div class="ewc"><div class="fld"><label for="ewm">Bulan yang dipantau</label><select id="ewm">'+opts+'</select></div>'
+  +'<div class="fld"><label for="ewd">Posisi tanggal: <span class="val" id="ewdv">hari ke-'+S.d+'</span></label><input type="range" id="ewd" min="1" max="'+DIM+'" step="1" value="'+S.d+'"></div></div>'
+  +'<div id="ewbody">'+ewBody(S)+'</div>'
+  +'<p class="note">Status dihitung otomatis dari data Google Sheets. Geser tanggal untuk melihat kondisi pada hari tertentu. Proyeksi = belanja sampai hari itu ÷ jumlah hari × '+DIM+'. Hijau jika proyeksi ≤ 90% anggaran, kuning 90% sampai 110%, merah jika lebih dari 110% atau anggaran sudah terpakai penuh atau ada belanja harian lebih dari 2x batas.</p></div></div>';
+}
+function ewBadge(P){
+ var S=P?ewCalc(P):null,n=S?S.N.filter(function(x){return x.lv>=1}).length:0,b=document.querySelector('[data-go="abi"] .bdg');
+ if(!b){var bt=document.querySelector('[data-go="abi"]');if(!bt)return;b=document.createElement("span");b.className="bdg";bt.appendChild(b)}
+ b.textContent=n;b.style.display=n?"inline-block":"none";b.className="bdg"+(S&&S.lv===2?"":" y");b.title=n+" peringatan aktif"
+}
+function ewUpdate(){
+ var S=ewCalc(LASTP);if(!S)return;
+ var l=$("ewl");if(l){l.className="lamp "+["l0","l1","l2"][S.lv];l.textContent=["AMAN","WASPADA","BAHAYA"][S.lv]}
+ var bd=$("ewbody");if(bd)bd.innerHTML=ewBody(S);var v=$("ewdv");if(v)v.textContent="hari ke-"+S.d;
+ enhance($("oout"));
+}
+document.addEventListener("input",function(e){if(e.target&&e.target.id==="ewd"){EWD=+e.target.value;ewUpdate()}});
+document.addEventListener("change",function(e){if(e.target&&e.target.id==="ewm"){EWM=e.target.value;EWD=null;ewUpdate();var s=$("ewd");if(s)s.value=ewCalc(LASTP).d}});
 function renderOpt(){
  if(!BASE)return;
  var mx=Math.max(1000,Math.ceil(pf("inc")/DIM/500)*500);$("dy").max=mx;if(+$("dy").value>mx)$("dy").value=mx;
@@ -917,7 +1008,8 @@ function renderOpt(){
  var A0=Object.keys(met).reduce(function(t,k){return t+met[k]},0)/BASE.n;var mi=Object.keys(met).map(function(k){return[k,met[k],met[k]+met[k]/BASE.n]}).sort(function(a,b){return b[2]-a[2]});
  var kt=cmpBars(A.rows.map(function(r){return[r.nama,r.now,r.nw]}),"Sekarang","Anggaran");
  var Pn=function(t,b,c){return'<div class="panel fl '+(c||"")+'"><h3>'+t+'</h3>'+b+'</div>'};
- $("oout").innerHTML=warn+kp
+ var EWH="";try{EWH=ewPanel(P);ewBadge(P)}catch(err){EWH=""}
+ $("oout").innerHTML=warn+EWH+kp
   +'<h3 class="sech">Rencana tabungan<span>Batas harian, simulasi, dan lama target tercapai</span></h3>'
   +'<div class="dgrid">'
   +Pn("Simulasi Pangkas Belanja",sim,"c6")+'<div class="panel c6">'+g2+'</div>'
